@@ -23,6 +23,9 @@ code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9pt; }
 .meta { font-size: 0.9em; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
 .grid section { break-inside: avoid; }
+.grid section.customers { grid-column: 1 / -1; }
+.expectation { margin-top: 2px; }
+.expectation > .kind { font-size: 0.9em; }
 .entries li { margin-bottom: 6px; }
 .entries li p { margin: 2px 0 0; color: #3d444d; }
 table { border-collapse: collapse; width: 100%; }

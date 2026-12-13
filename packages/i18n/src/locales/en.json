@@ -102,7 +102,7 @@
     "task-without-value-class": "“{{element}}” has no rating for the value-added analysis (value-adding, supporting or non-value-adding).",
     "interface-without-type": "“{{element}}” is an interface without a type. Choose a type in the properties panel.",
     "symbol-not-connected": "“{{element}}” is not connected to a start or end event.",
-    "symbol-invalid-connection": "The connection from “{{source}}” to “{{target}}” is not allowed for process and interface symbols. Incoming: process → interface → start event; outgoing: end event → interface → process.",
+    "symbol-invalid-connection": "The connection from “{{source}}” to “{{target}}” is not allowed for process, interface and customer symbols. Incoming: process → interface → start event; outgoing: end event → interface → process or customer.",
     "data-at-start-or-end": "“{{data}}” is attached to “{{element}}” as a data object. Model inputs and outputs as interfaces.",
     "document-not-input": "“{{element}}” refers to a document but is not an input of any task. Only an input makes it available while working on the step.",
     "document-without-ref": "“{{element}}” is a document input without a document record and without a web address. Add a reference to a document; if you only want to describe it, leave it as it is.",
@@ -117,7 +117,8 @@
     "start-channel-not-start": "“{{element}}” has a start channel but is not a start event.",
     "start-channel-unknown": "The start event “{{element}}” has the unknown channel “{{channel}}”.",
     "start-channel-without-message": "The start event “{{element}}” with channel “{{channel}}” needs a message; portal, partner interface and anonymous report start with a message.",
-    "start-channel-duplicate": "“{{element}}” and “{{other}}” both start through the channel “{{channel}}”; this is allowed only once per process."
+    "start-channel-duplicate": "“{{element}}” and “{{other}}” both start through the channel “{{channel}}”; this is allowed only once per process.",
+    "customer-without-expectation": "“{{element}}” is a customer without an expectation. Describe the expectation of the process in the properties panel."
   },
   "panel": {
     "translations": "Translations",
@@ -363,8 +364,9 @@
       "accountable-without-effort": "Tasks with an A have an effort for the A (only with planning values)",
       "task-without-value-class": "Once one task is rated, all tasks are rated (planning values only)",
       "interface-without-type": "Interfaces have a type",
-      "symbol-not-connected": "Process and interface symbols are attached to a start or end event",
-      "symbol-invalid-connection": "Process and interface symbols connect only in flow direction",
+      "customer-without-expectation": "Customers state their expectation of the process",
+      "symbol-not-connected": "Process, interface and customer symbols are attached to a start or end event",
+      "symbol-invalid-connection": "Process, interface and customer symbols connect only in flow direction",
       "data-at-start-or-end": "No data objects at start and end events",
       "document-not-input": "Data objects with a reference are an input of a task",
       "document-without-ref": "Document inputs refer to a document",
@@ -581,7 +583,10 @@
     "staffingMissing": "Missing values",
     "staffingProcessWithout": "Process “{{name}}”: no annual occurrence, not included.",
     "staffingProcessInvalid": "Process “{{name}}”: annual occurrence is not a number above 0, not included.",
-    "staffingTaskWithoutEffort": "Task “{{name}}”: no effort of D, not included."
+    "staffingTaskWithoutEffort": "Task “{{name}}”: no effort of D, not included.",
+    "customers": "Customers and their expectations",
+    "expectation": "Expectation",
+    "receives": "receives {{names}}"
   },
   "symbol": {
     "process": "Process interface",
@@ -593,7 +598,11 @@
     "interfaceType": "Interface type",
     "noType": "– no type –",
     "name": "Name",
-    "unknownType": "{{type}} (unknown)"
+    "unknownType": "{{type}} (unknown)",
+    "customer": "Customer",
+    "createCustomer": "Create customer of the process",
+    "expectation": "Expectation of the process",
+    "expectationHint": "What the customer expects from the process, e.g. quality, time or form of the result. Shown in the profile."
   },
   "interfaceType": {
     "document": "Document",

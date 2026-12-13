@@ -102,7 +102,7 @@
     "task-without-value-class": "„{{element}}“ ist für die Wertschöpfungsanalyse nicht bewertet (wertschöpfend, unterstützend oder nicht wertschöpfend).",
     "interface-without-type": "„{{element}}“ ist eine Schnittstelle ohne Typ. Typ im Eigenschaftenpanel wählen.",
     "symbol-not-connected": "„{{element}}“ ist mit keinem Start- oder Endereignis verbunden.",
-    "symbol-invalid-connection": "Die Verbindung von „{{source}}“ zu „{{target}}“ ist für Prozess- und Schnittstellensymbole nicht erlaubt. Eingehend: Prozess → Schnittstelle → Startereignis; ausgehend: Endereignis → Schnittstelle → Prozess.",
+    "symbol-invalid-connection": "Die Verbindung von „{{source}}“ zu „{{target}}“ ist für Prozess-, Schnittstellen- und Kundensymbole nicht erlaubt. Eingehend: Prozess → Schnittstelle → Startereignis; ausgehend: Endereignis → Schnittstelle → Prozess oder Kunde.",
     "data-at-start-or-end": "„{{data}}“ hängt als Datenobjekt an „{{element}}“. Inputs und Outputs modelliert man als Schnittstelle.",
     "document-not-input": "„{{element}}“ verweist auf ein Dokument, hängt aber an keiner Aufgabe als Eingabe. Nur über eine Eingabe steht die Unterlage beim Bearbeiten bereit.",
     "document-without-ref": "„{{element}}“ ist eine Unterlage ohne Dokument-Record und ohne Web-Adresse. Verweis auf ein Dokument eintragen; wer nur beschreiben will, lässt es so.",
@@ -117,7 +117,8 @@
     "start-channel-not-start": "„{{element}}“ trägt einen Startkanal, ist aber kein Startereignis.",
     "start-channel-unknown": "Das Startereignis „{{element}}“ hat den unbekannten Kanal „{{channel}}“.",
     "start-channel-without-message": "Das Startereignis „{{element}}“ mit Kanal „{{channel}}“ braucht eine Nachricht; Portal, Partnerschnittstelle und anonyme Meldung starten über eine Nachricht.",
-    "start-channel-duplicate": "„{{element}}“ und „{{other}}“ starten beide über den Kanal „{{channel}}“; je Prozess geht das nur einmal."
+    "start-channel-duplicate": "„{{element}}“ und „{{other}}“ starten beide über den Kanal „{{channel}}“; je Prozess geht das nur einmal.",
+    "customer-without-expectation": "„{{element}}“ ist ein Kunde ohne Erwartung. Erwartung an den Prozess im Eigenschaftenpanel beschreiben."
   },
   "panel": {
     "translations": "Übersetzungen",
@@ -363,8 +364,9 @@
       "accountable-without-effort": "Aufgaben mit E haben einen Aufwand des E (nur mit Planwerten)",
       "task-without-value-class": "Ist eine Aufgabe bewertet, sind alle bewertet (nur mit Planwerten)",
       "interface-without-type": "Schnittstellen haben einen Typ",
-      "symbol-not-connected": "Prozess- und Schnittstellensymbole hängen an einem Start- oder Endereignis",
-      "symbol-invalid-connection": "Prozess- und Schnittstellensymbole nur in Flussrichtung verbinden",
+      "customer-without-expectation": "Kunden nennen ihre Erwartung an den Prozess",
+      "symbol-not-connected": "Prozess-, Schnittstellen- und Kundensymbole hängen an einem Start- oder Endereignis",
+      "symbol-invalid-connection": "Prozess-, Schnittstellen- und Kundensymbole nur in Flussrichtung verbinden",
       "data-at-start-or-end": "Keine Datenobjekte an Start- und Endereignissen",
       "document-not-input": "Datenobjekte mit Verweis hängen als Eingabe an einer Aufgabe",
       "document-without-ref": "Unterlagen verweisen auf ein Dokument",
@@ -581,7 +583,10 @@
     "staffingMissing": "Fehlende Angaben",
     "staffingProcessWithout": "Prozess „{{name}}“: kein jährliches Vorkommen, zählt nicht mit.",
     "staffingProcessInvalid": "Prozess „{{name}}“: jährliches Vorkommen ist keine Zahl über 0, zählt nicht mit.",
-    "staffingTaskWithoutEffort": "Aufgabe „{{name}}“: kein Aufwand des D, zählt nicht mit."
+    "staffingTaskWithoutEffort": "Aufgabe „{{name}}“: kein Aufwand des D, zählt nicht mit.",
+    "customers": "Kunden und ihre Erwartungen",
+    "expectation": "Erwartung",
+    "receives": "erhält {{names}}"
   },
   "symbol": {
     "process": "Prozessschnittstelle",
@@ -593,7 +598,11 @@
     "interfaceType": "Typ der Schnittstelle",
     "noType": "– kein Typ –",
     "name": "Name",
-    "unknownType": "{{type}} (unbekannt)"
+    "unknownType": "{{type}} (unbekannt)",
+    "customer": "Kunde",
+    "createCustomer": "Kunde des Prozesses anlegen",
+    "expectation": "Erwartung an den Prozess",
+    "expectationHint": "Was der Kunde vom Prozess erwartet, z. B. Qualität, Zeit oder Form des Ergebnisses. Steht im Steckbrief."
   },
   "interfaceType": {
     "document": "Dokument",

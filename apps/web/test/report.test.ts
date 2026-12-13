@@ -25,6 +25,7 @@ describe('Steckbrief', () => {
       'Nachgelagerte Prozesse',
       'Schnittstellen (Input)',
       'Schnittstellen (Output)',
+      'Kunden und ihre Erwartungen',
       'Auslöser',
       'Endzustand',
       'Erste Aktivität',
@@ -72,12 +73,13 @@ describe('Gesamtdokument', () => {
       'Verantwortlichkeiten (DEMI)',
     ]);
     expect(doc.querySelector('.info-table')!.textContent).not.toContain('Hauptsprache');
-    // Prozessketten stehen hinten im Kopfteil.
-    expect([...doc.querySelectorAll('.info-table th')].map((th) => th.textContent).slice(-4)).toEqual([
+    // Prozessketten und Kunden stehen hinten im Kopfteil.
+    expect([...doc.querySelectorAll('.info-table th')].map((th) => th.textContent).slice(-5)).toEqual([
       'Vorgelagerte Prozesse',
       'Nachgelagerte Prozesse',
       'Schnittstellen (Input)',
       'Schnittstellen (Output)',
+      'Kunden und ihre Erwartungen',
     ]);
     expect(doc.querySelector('.diagram svg')).not.toBeNull();
     const head = [...doc.querySelectorAll('table.elements thead th')].map((th) => th.textContent);
@@ -181,6 +183,33 @@ describe('Prozessketten im Gesamtdokument', () => {
     expect(text).toContain('P-7');
     expect(text).toContain('Anforderung');
     expect(text).toContain('Dokument');
+  });
+
+  it('zeigt Kunden mit Erwartung im Steckbrief und im Kopfteil', async () => {
+    const endId = /<bpmn:endEvent id="([^"]+)"/.exec(template)![1]!;
+    const xml = template.replace(
+      '</bpmn:process>',
+      `<bpmn:textAnnotation id="K1" bestadd:symbol="customer"><bpmn:documentation>Freigabe binnen 2 Tagen &lt;b&gt;sicher&lt;/b&gt;</bpmn:documentation><bpmn:text>Fachbereich</bpmn:text></bpmn:textAnnotation>
+      <bpmn:textAnnotation id="Out" bestadd:symbol="interface" bestadd:interfaceType="document"><bpmn:text>Freigegebenes Dokument</bpmn:text></bpmn:textAnnotation>
+      <bpmn:textAnnotation id="K2" bestadd:symbol="customer"><bpmn:text>Revision</bpmn:text></bpmn:textAnnotation>
+      <bpmn:association id="Y1" sourceRef="${endId}" targetRef="K1" associationDirection="One" />
+      <bpmn:association id="Y2" sourceRef="${endId}" targetRef="Out" associationDirection="One" />
+      <bpmn:association id="Y3" sourceRef="Out" targetRef="K2" associationDirection="One" />
+      </bpmn:process>`,
+    );
+    const defs = await definitions(xml);
+    const section = parse(profileHtml({ t, language: 'de', definitions: defs, now })).querySelector('section.customers')!;
+    expect(section.querySelector('h2')!.textContent).toBe('Kunden und ihre Erwartungen');
+    const items = [...section.querySelectorAll('li')].map((li) => li.textContent);
+    expect(items[0]).toContain('Fachbereich');
+    expect(items[0]).toContain('Erwartung:');
+    expect(items[0]).toContain('Freigabe binnen 2 Tagen <b>sicher</b>');
+    expect(section.querySelector('b')).toBeNull();
+    expect(items[1]).toContain('Revision');
+    expect(items[1]).toContain('erhält Freigegebenes Dokument');
+    const head = parse(fullHtml({ t, language: 'de', definitions: defs, now })).querySelector('.info-table')!.textContent!;
+    expect(head).toContain('Kunden und ihre Erwartungen');
+    expect(head).toContain('an Revision');
   });
 });
 

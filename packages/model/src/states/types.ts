@@ -60,6 +60,7 @@ export type IssueCode =
   | 'task-without-value-class'
   // Prozess- und Schnittstellensymbole an Start- und Endereignissen; nur Hinweise.
   | 'interface-without-type'
+  | 'customer-without-expectation'
   | 'symbol-not-connected'
   | 'symbol-invalid-connection'
   | 'data-at-start-or-end'

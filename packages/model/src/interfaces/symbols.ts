@@ -5,10 +5,11 @@ import type { ModdleElement, ModelIssue } from '../states/types.js';
 type El = ModdleElement & Record<string, any>;
 
 /**
- * Prozess- und Schnittstellensymbole: Textanmerkungen mit `bestadd:symbol`, über gerichtete
- * Assoziationen mit Start- und Endereignissen verbunden. Sie beschreiben nur und steuern nichts.
+ * Prozess- und Schnittstellensymbole und Kunden des Prozesses: Textanmerkungen mit `bestadd:symbol`, über
+ * gerichtete Assoziationen mit Start- und Endereignissen verbunden. Sie beschreiben nur und steuern nichts.
  */
-export type SymbolKind = 'process' | 'interface';
+export type SymbolKind = 'process' | 'interface' | 'customer';
+const SYMBOL_KINDS: readonly string[] = ['process', 'interface', 'customer'];
 
 /** Typen einer Schnittstelle, feste Liste. Die Texte stehen in `packages/i18n` unter `interfaceType.<Schlüssel>`. */
 export const INTERFACE_TYPES = ['document', 'record', 'event', 'system', 'material', 'other'] as const;
@@ -33,7 +34,7 @@ export function symbolKind(el: ModdleElement | undefined): SymbolKind | undefine
     return undefined;
   }
   const symbol = attr(bo, 'symbol');
-  return symbol === 'process' || symbol === 'interface' ? symbol : undefined;
+  return symbol && SYMBOL_KINDS.includes(symbol) ? (symbol as SymbolKind) : undefined;
 }
 
 /** Start- oder Endereignis der obersten Ebene eines Prozesses; nur dort hängen die Symbole. */
@@ -53,7 +54,7 @@ export function symbolEnd(el: ModdleElement | undefined): SymbolEnd {
   return symbolKind(bo) ?? eventEnd(bo) ?? 'other';
 }
 
-/** Erlaubte Verbindungen in Pfeilrichtung. */
+/** Erlaubte Verbindungen in Pfeilrichtung; Kunden nur ausgehend, am Ende der Kette. */
 const ALLOWED: ReadonlyArray<readonly [SymbolEnd, SymbolEnd]> = [
   ['process', 'start'],
   ['process', 'interface'],
@@ -61,6 +62,8 @@ const ALLOWED: ReadonlyArray<readonly [SymbolEnd, SymbolEnd]> = [
   ['end', 'process'],
   ['end', 'interface'],
   ['interface', 'process'],
+  ['end', 'customer'],
+  ['interface', 'customer'],
 ];
 
 /** Ob die Verbindung `source → target` nach der Tabelle erlaubt ist (ohne Blick auf andere Verbindungen). */
@@ -74,7 +77,7 @@ export function isAllowedSymbolConnection(source: ModdleElement | undefined, tar
 function directionAt(iface: El, other: El, ifaceIsSource: boolean): 'in' | 'out' | undefined {
   const end = symbolEnd(other);
   if (ifaceIsSource) {
-    return end === 'start' ? 'in' : end === 'process' ? 'out' : undefined;
+    return end === 'start' ? 'in' : end === 'process' || end === 'customer' ? 'out' : undefined;
   }
   return end === 'process' ? 'in' : end === 'end' ? 'out' : undefined;
 }
@@ -142,16 +145,31 @@ export interface InterfaceEntry {
   description?: string;
   /** Vor- (bei Inputs) bzw. nachgelagerte Prozesse (bei Outputs), an denen die Schnittstelle hängt. */
   processes: ProcessSymbolEntry[];
+  /** Nur bei Outputs: Namen der Kunden hinter der Schnittstelle; fehlt, wenn es keine gibt. */
+  customers?: string[];
   /** Namen oder IDs der Start- bzw. Endereignisse. */
   events: string[];
 }
 
-/** Prozessketten eines Modells: vor- und nachgelagerte Prozesse, Inputs und Outputs. */
+/** Ein Kunde des Prozesses im Steckbrief. */
+export interface CustomerEntry {
+  id: string;
+  name?: string;
+  /** Erwartung des Kunden an den Prozess, aus `bpmn:documentation`. */
+  expectation?: string;
+  /** Namen der Outputs, über die der Kunde etwas bekommt; leer, wenn er direkt am Endereignis hängt. */
+  outputs: string[];
+  /** Namen oder IDs der Endereignisse, direkt oder über einen Output. */
+  events: string[];
+}
+
+/** Prozessketten eines Modells: vor- und nachgelagerte Prozesse, Inputs, Outputs und Kunden. */
 export interface ProcessChain {
   upstream: ProcessSymbolEntry[];
   downstream: ProcessSymbolEntry[];
   inputs: InterfaceEntry[];
   outputs: InterfaceEntry[];
+  customers: CustomerEntry[];
 }
 
 /** Alle Artefakte von Prozessen (auch in Teilprozessen) und Kollaborationen. */
@@ -195,9 +213,27 @@ export function deriveProcessChain(definitions: ModdleElement): ProcessChain {
   const downstream: El[] = [];
   const inputs: InterfaceEntry[] = [];
   const outputs: InterfaceEntry[] = [];
+  const customers: CustomerEntry[] = [];
   const add = (list: El[], el: El) => !list.includes(el) && list.push(el);
 
+  const symbolName = (el: El) => (el.text as string | undefined) || el.id || '';
   for (const symbol of symbols) {
+    if (symbolKind(symbol) === 'customer') {
+      const direct = sources(symbol).filter((s) => symbolEnd(s) === 'end');
+      const via = sources(symbol).filter((s) => symbolKind(s) === 'interface' && sources(s).some((x) => symbolEnd(x) === 'end'));
+      const events = [...new Set([...direct, ...via.flatMap((v) => sources(v).filter((x) => symbolEnd(x) === 'end'))])];
+      if (events.length) {
+        const expectation = readDescription(symbol);
+        customers.push({
+          id: symbol.id ?? '',
+          ...(symbol.text ? { name: symbol.text as string } : {}),
+          ...(expectation ? { expectation } : {}),
+          outputs: via.map(symbolName),
+          events: events.map(label),
+        });
+      }
+      continue;
+    }
     if (symbolKind(symbol) === 'process') {
       const after = targets(symbol);
       const before = sources(symbol);
@@ -222,10 +258,16 @@ export function deriveProcessChain(definitions: ModdleElement): ProcessChain {
     if (starts.length) {
       inputs.push({ ...base, processes: sources(symbol).filter((s) => symbolKind(s) === 'process').map(processEntry), events: starts.map(label) });
     } else if (ends.length) {
-      outputs.push({ ...base, processes: targets(symbol).filter((t) => symbolKind(t) === 'process').map(processEntry), events: ends.map(label) });
+      const receivers = targets(symbol).filter((t) => symbolKind(t) === 'customer').map(symbolName);
+      outputs.push({
+        ...base,
+        processes: targets(symbol).filter((t) => symbolKind(t) === 'process').map(processEntry),
+        ...(receivers.length ? { customers: receivers } : {}),
+        events: ends.map(label),
+      });
     }
   }
-  return { upstream: upstream.map(processEntry), downstream: downstream.map(processEntry), inputs, outputs };
+  return { upstream: upstream.map(processEntry), downstream: downstream.map(processEntry), inputs, outputs, customers };
 }
 
 const describe = (el: El): string => (el.text as string | undefined) || (el.name as string | undefined) || el.id || el.$type;
@@ -270,6 +312,9 @@ export function checkSymbols(processes: ModdleElement[], collaboration?: ModdleE
       if (!type) {
         issues.push({ code: 'interface-without-type', severity: 'warning', elementId: symbol.id, params: { element: describe(symbol) } });
       }
+    }
+    if (symbolKind(symbol) === 'customer' && !readDescription(symbol)) {
+      issues.push({ code: 'customer-without-expectation', severity: 'warning', elementId: symbol.id, params: { element: describe(symbol) } });
     }
     if (!reachesEvent(symbol)) {
       issues.push({ code: 'symbol-not-connected', severity: 'warning', elementId: symbol.id, params: { element: describe(symbol) } });

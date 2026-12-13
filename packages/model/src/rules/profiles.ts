@@ -55,6 +55,7 @@ export const ISSUE_CODES: readonly IssueCode[] = [
   'accountable-without-effort',
   'task-without-value-class',
   'interface-without-type',
+  'customer-without-expectation',
   'symbol-not-connected',
   'symbol-invalid-connection',
   'data-at-start-or-end',

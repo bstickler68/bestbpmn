@@ -15,6 +15,7 @@ import {
   type FlowReference,
   type LinkValue,
   type ModdleElement,
+  type CustomerEntry,
   type InterfaceEntry,
   type ProcessSymbolEntry,
   type ProfileEntry,
@@ -152,11 +153,35 @@ function interfaceList(items: InterfaceEntry[], t: TFunction, direction: 'in' | 
     .map((item) => {
       const type = item.type ? ` <span class="kind">(${escape(t(`interfaceType.${item.type}`, { defaultValue: item.type }))})</span>` : '';
       const details = [
-        item.processes.length ? t(direction === 'in' ? 'report.from' : 'report.to', { names: item.processes.map((p) => p.name ?? p.id).join(', ') }) : '',
+        item.processes.length || item.customers?.length
+          ? t(direction === 'in' ? 'report.from' : 'report.to', {
+              names: [...item.processes.map((p) => p.name ?? p.id), ...(item.customers ?? [])].join(', '),
+            })
+          : '',
         item.events.length ? t('report.at', { names: item.events.join(', ') }) : '',
       ].filter(Boolean);
       const meta = details.length ? `<div class="meta">${escape(details.join(' · '))}</div>` : '';
       return `<li><strong>${escape(item.name ?? item.id)}</strong>${type}${meta}${paragraphs(item.description)}</li>`;
+    })
+    .join('')}</ul>`;
+}
+
+/** Kunden des Prozesses mit ihrer Erwartung. */
+function customerList(items: CustomerEntry[], t: TFunction): string {
+  if (!items.length) {
+    return dash(t);
+  }
+  return `<ul class="entries">${items
+    .map((item) => {
+      const details = [
+        item.outputs.length ? t('report.receives', { names: item.outputs.join(', ') }) : '',
+        item.events.length ? t('report.at', { names: item.events.join(', ') }) : '',
+      ].filter(Boolean);
+      const meta = details.length ? `<div class="meta">${escape(details.join(' · '))}</div>` : '';
+      const expectation = item.expectation
+        ? `<div class="expectation"><span class="kind">${escape(t('report.expectation'))}:</span>${paragraphs(item.expectation)}</div>`
+        : '';
+      return `<li><strong>${escape(item.name ?? item.id)}</strong>${meta}${expectation}</li>`;
     })
     .join('')}</ul>`;
 }
@@ -197,6 +222,7 @@ export function profileHtml(input: ReportInput): string {
 <section><h2>${escape(t('report.downstream'))}</h2>${processList(profile.downstream, t)}</section>
 <section><h2>${escape(t('report.inputs'))}</h2>${interfaceList(profile.inputs, t, 'in')}</section>
 <section><h2>${escape(t('report.outputs'))}</h2>${interfaceList(profile.outputs, t, 'out')}</section>
+<section class="customers"><h2>${escape(t('report.customers'))}</h2>${customerList(profile.customers, t)}</section>
 <section><h2>${escape(t('report.triggers'))}</h2>${entries(profile.triggers, t, true)}</section>
 <section><h2>${escape(t('report.endStates'))}</h2>${entries(profile.endStates, t, true)}</section>
 <section><h2>${escape(t('report.firstActivities'))}</h2>${entries(profile.firstActivities, t)}</section>
@@ -352,6 +378,7 @@ export function fullHtml(input: ReportInput): string {
     [t('report.downstream'), processList(profile.downstream, t)],
     [t('report.inputs'), interfaceList(profile.inputs, t, 'in')],
     [t('report.outputs'), interfaceList(profile.outputs, t, 'out')],
+    [t('report.customers'), customerList(profile.customers, t)],
   ];
   const body = `<main>
 <section class="info"><h2>${escape(t('report.modelInfo'))}</h2>

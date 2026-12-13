@@ -121,3 +121,83 @@ describe('Prozess- und Schnittstellensymbole', () => {
     expect(xml).toContain('bestadd:interfaceType="document"');
   });
 });
+
+// Kunden des Prozesses: direkt am Ende, über einen Output und einer ohne Erwartung.
+const CUSTOMERS = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bestadd="urn:bestadd:schema:1.0" id="D" targetNamespace="urn:test">
+  <bpmn:process id="P">
+    <bpmn:startEvent id="Start" name="Antrag da" />
+    <bpmn:task id="Pruefen" name="Prüfen" />
+    <bpmn:endEvent id="Ende" name="Genehmigt" />
+    <bpmn:sequenceFlow id="f1" sourceRef="Start" targetRef="Pruefen" />
+    <bpmn:sequenceFlow id="f2" sourceRef="Pruefen" targetRef="Ende" />
+    <bpmn:textAnnotation id="Antragsteller" bestadd:symbol="customer">
+      <bpmn:documentation>Entscheidung binnen 5 Arbeitstagen, nachvollziehbar begründet.</bpmn:documentation>
+      <bpmn:text>Antragsteller</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Bescheid" bestadd:symbol="interface" bestadd:interfaceType="document"><bpmn:text>Bescheid</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Buchhaltung" bestadd:symbol="customer"><bpmn:text>Buchhaltung</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Lose" bestadd:symbol="customer"><bpmn:text>Niemand</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="c1" sourceRef="Ende" targetRef="Antragsteller" associationDirection="One" />
+    <bpmn:association id="c2" sourceRef="Ende" targetRef="Bescheid" associationDirection="One" />
+    <bpmn:association id="c3" sourceRef="Bescheid" targetRef="Buchhaltung" associationDirection="One" />
+    <bpmn:association id="c4" sourceRef="Lose" targetRef="Start" associationDirection="One" />
+  </bpmn:process>
+</bpmn:definitions>`;
+
+describe('Kunden des Prozesses', () => {
+  it('leitet Kunden mit Erwartung, Output und Endereignis ab', async () => {
+    const defs = await load(CUSTOMERS);
+    const chain = deriveProcessChain(defs);
+    expect(chain.customers).toEqual([
+      {
+        id: 'Antragsteller',
+        name: 'Antragsteller',
+        expectation: 'Entscheidung binnen 5 Arbeitstagen, nachvollziehbar begründet.',
+        outputs: [],
+        events: ['Genehmigt'],
+      },
+      { id: 'Buchhaltung', name: 'Buchhaltung', outputs: ['Bescheid'], events: ['Genehmigt'] },
+    ]);
+    expect(chain.outputs).toEqual([
+      { id: 'Bescheid', name: 'Bescheid', type: 'document', processes: [], customers: ['Buchhaltung'], events: ['Genehmigt'] },
+    ]);
+    expect(chain.downstream).toEqual([]);
+    expect(deriveProfile(defs).customers.map((c) => c.id)).toEqual(['Antragsteller', 'Buchhaltung']);
+  });
+
+  it('erlaubt Kunden nur hinter Endereignissen und Outputs', async () => {
+    const defs = await load(CUSTOMERS);
+    const process = defs.rootElements[0];
+    const byId = (id: string) => [...process.artifacts, ...process.flowElements].find((e: any) => e.id === id);
+    const associations = process.artifacts.filter((a: any) => a.$type === 'bpmn:Association');
+    expect(symbolKind(byId('Antragsteller'))).toBe('customer');
+    expect(canConnectSymbols(byId('Ende'), byId('Antragsteller'), associations)).toBe(true);
+    expect(canConnectSymbols(byId('Bescheid'), byId('Antragsteller'), associations)).toBe(true);
+    expect(canConnectSymbols(byId('Antragsteller'), byId('Ende'), associations)).toBe(false);
+    expect(canConnectSymbols(byId('Start'), byId('Antragsteller'), associations)).toBe(false);
+    expect(canConnectSymbols(byId('Antragsteller'), byId('Start'), associations)).toBe(false);
+    expect(canConnectSymbols(byId('Pruefen'), byId('Antragsteller'), associations)).toBe(false);
+  });
+
+  it('warnt bei fehlender Erwartung und falscher Verbindung', async () => {
+    const [model] = deriveFromDefinitions(await load(CUSTOMERS));
+    const issues = model!.issues.filter((i) =>
+      ['customer-without-expectation', 'symbol-not-connected', 'symbol-invalid-connection'].includes(i.code),
+    );
+    expect(issues.map((i) => [i.code, i.elementId])).toEqual([
+      ['symbol-invalid-connection', 'c4'],
+      ['customer-without-expectation', 'Buchhaltung'],
+      ['customer-without-expectation', 'Lose'],
+      ['symbol-not-connected', 'Lose'],
+    ]);
+  });
+
+  it('schreibt den Kunden mit Erwartung wieder in die Datei', async () => {
+    const moddle = createModdle();
+    const { rootElement } = await moddle.fromXML(CUSTOMERS);
+    const { xml } = await moddle.toXML(rootElement);
+    expect(xml).toContain('<bpmn:textAnnotation id="Antragsteller" bestadd:symbol="customer">');
+    expect(xml).toContain('<bpmn:documentation>Entscheidung binnen 5 Arbeitstagen');
+  });
+});

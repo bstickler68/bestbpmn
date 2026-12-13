@@ -212,6 +212,7 @@ export {
   isAllowedSymbolConnection,
   symbolEnd,
   symbolKind,
+  type CustomerEntry,
   type InterfaceEntry,
   type InterfaceType,
   type ProcessChain,
