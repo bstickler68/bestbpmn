@@ -17,7 +17,7 @@ export interface RaciRow {
   /** Die Spalte des D aus der Swimlane oder dem Pool; nur dieses D wird hervorgehoben. */
   laneColumn?: string;
   /**
-   * Rollen je Spalte, z. B. `{ 'group(Autoren)': ['responsible'] }`. Die Buchstaben (R/A/C/I bzw.
+   * Rollen je Spalte, z. B. `{ 'role(authors)': ['responsible'] }`. Die Buchstaben (R/A/C/I bzw.
    * auf Deutsch D/E/M/I) setzt erst die Anzeige.
    */
   cells: Record<string, RaciRole[]>;

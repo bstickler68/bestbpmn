@@ -8,7 +8,7 @@ export const CONVERT_LEGACY_LINKS = 'bestbpmn.document.convertLinks';
 export interface SetDocumentContext {
   /** Die Referenz im Diagramm; der Verweis steht am Datenobjekt dahinter. */
   element: DiagramElement;
-  /** Schlüssel eines Dokument-Records aus einem anderen Werkzeug, z. B. `DOC-12`. bestbpmn setzt ihn nicht neu. */
+  /** Schlüssel eines Dokument-Records aus einem anderen Werkzeug, z. B. `DOC-12` oder eine feste ID wie `core.document_control`. bestbpmn setzt ihn nicht neu. */
   documentRef?: string;
   href?: string;
 }

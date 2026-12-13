@@ -156,7 +156,7 @@ export default class LaneBehavior extends CommandInterceptor {
       return;
     }
     if (!role) {
-      if ((assignee?.kind === 'group' || assignee?.kind === 'role') && !lane.name?.trim()) {
+      if ((assignee?.kind === 'unit' || assignee?.kind === 'role' || assignee?.kind === 'partner') && !lane.name?.trim()) {
         this.modeling.updateLabel(element, assignee.ref);
       }
       return;

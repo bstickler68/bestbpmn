@@ -145,7 +145,7 @@ describe('Planwerte im Modell', () => {
     const text = container.querySelector('[data-group-id="group-bestbpmn-calculation"]')?.textContent ?? '';
     expect(text).toContain('Aufwand je Durchlauf');
     expect(text).toContain('Durchlaufzeit');
-    expect(text).toContain('group(authors)');
+    expect(text).toContain('unit(authors)');
     expect(text).toContain('Unvollständig');
   });
 

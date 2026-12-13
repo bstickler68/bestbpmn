@@ -122,6 +122,24 @@
           "name": "businessCalendar",
           "isAttr": true,
           "type": "String"
+        },
+        {
+          "name": "dueDate",
+          "isAttr": true,
+          "type": "String"
+        }
+      ]
+    },
+    {
+      "name": "StartChannel",
+      "extends": [
+        "bpmn:StartEvent"
+      ],
+      "properties": [
+        {
+          "name": "channel",
+          "isAttr": true,
+          "type": "String"
         }
       ]
     },

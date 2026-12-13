@@ -73,8 +73,11 @@ export type {
 export {
   CHAIN_START_KINDS,
   FIRST_OF_KINDS,
+  FORBIDDEN_KINDS,
   LANE_KINDS,
+  UNIT_BELOW,
   fieldsOf,
+  nestedAssignees,
   formatAssignee,
   formatAssignees,
   parseAssignee,
@@ -94,6 +97,8 @@ export {
   type RaciRole,
 } from './raci/read.js';
 export { combineRaciMatrices, deriveRaciMatrices, type RaciMatrix, type RaciRow } from './raci/matrix.js';
+export { checkDueTimers, DUE_DATE_SOURCES, readDueDate, timerDefinition, type DueDateSource } from './rules/due-timers.js';
+export { checkStartChannels, readChannel, START_CHANNELS, type StartChannel } from './rules/start-channels.js';
 export {
   AUTOMATED_TASK_TYPES,
   INTERNAL_ACTION_ATTRIBUTE,
@@ -123,6 +128,7 @@ export {
   parseChoiceCondition,
   parseResultCondition,
   precedingActivities,
+  allRuleKinds,
   readRuleMarks,
   resultCondition,
   resultsForFlow,
@@ -130,7 +136,7 @@ export {
   type RuleKind,
   type RuleMarks,
 } from './rules/transitions.js';
-export { checkLanes, checkRaci, findParticipant, hasLanes, isMultiInstance, laneAssignee, laneMap, resolveRaci } from './raci/check.js';
+export { checkForbiddenLaneAssignees, checkLanes, checkRaci, findParticipant, hasLanes, isMultiInstance, laneAssignee, laneMap, resolveRaci } from './raci/check.js';
 export {
   classify,
   deriveElementTables,

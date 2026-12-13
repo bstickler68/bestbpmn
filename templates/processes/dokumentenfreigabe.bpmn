@@ -38,7 +38,7 @@
     <bpmn:userTask id="Erstellen" name="Dokument erstellen">
       <bpmn:documentation textFormat="text/markdown">Lege das Dokument mit der aktuellen Vorlage an und fülle alle Pflichtabschnitte aus. Hänge den Link zum Dokument an den Vorgang.</bpmn:documentation>
       <bpmn:extensionElements>
-        <raci:informed><raci:group ref="quality_management" /></raci:informed>
+        <raci:informed><raci:dynamic expression="unit(quality_management)" /></raci:informed>
         <bestadd:translations>
           <bestadd:translation lang="en" name="Create document">Create the document from the current template and fill in all mandatory sections. Attach the link to the document to the case.</bestadd:translation>
         </bestadd:translations>
@@ -63,14 +63,14 @@
       </bpmn:dataOutputAssociation>
       <bpmn:potentialOwner id="Owner_Erstellen">
         <bpmn:resourceAssignmentExpression id="Expr_Erstellen">
-          <bpmn:formalExpression id="Formal_Erstellen">group(authors)</bpmn:formalExpression>
+          <bpmn:formalExpression id="Formal_Erstellen">unit(authors)</bpmn:formalExpression>
         </bpmn:resourceAssignmentExpression>
       </bpmn:potentialOwner>
     </bpmn:userTask>
 
     <bpmn:userTask id="Pruefen" name="Dokument prüfen">
       <bpmn:extensionElements>
-        <raci:accountable><raci:group ref="quality_management" /></raci:accountable>
+        <raci:accountable><raci:dynamic expression="unit(quality_management)" /></raci:accountable>
         <raci:consulted><raci:dynamic field="autor" /></raci:consulted>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_2</bpmn:incoming>
@@ -86,7 +86,7 @@
       </bpmn:dataOutputAssociation>
       <bpmn:potentialOwner id="Owner_Pruefen">
         <bpmn:resourceAssignmentExpression id="Expr_Pruefen">
-          <bpmn:formalExpression id="Formal_Pruefen">group(reviewers)</bpmn:formalExpression>
+          <bpmn:formalExpression id="Formal_Pruefen">unit(reviewers)</bpmn:formalExpression>
         </bpmn:resourceAssignmentExpression>
       </bpmn:potentialOwner>
     </bpmn:userTask>
@@ -113,7 +113,7 @@
       </bpmn:dataOutputAssociation>
       <bpmn:potentialOwner id="Owner_Freigeben">
         <bpmn:resourceAssignmentExpression id="Expr_Freigeben">
-          <bpmn:formalExpression id="Formal_Freigeben">group(quality_management)</bpmn:formalExpression>
+          <bpmn:formalExpression id="Formal_Freigeben">unit(quality_management)</bpmn:formalExpression>
         </bpmn:resourceAssignmentExpression>
       </bpmn:potentialOwner>
     </bpmn:userTask>
@@ -131,7 +131,7 @@
       </bpmn:dataOutputAssociation>
       <bpmn:potentialOwner id="Owner_Ueberarbeiten">
         <bpmn:resourceAssignmentExpression id="Expr_Ueberarbeiten">
-          <bpmn:formalExpression id="Formal_Ueberarbeiten">group(authors)</bpmn:formalExpression>
+          <bpmn:formalExpression id="Formal_Ueberarbeiten">unit(authors)</bpmn:formalExpression>
         </bpmn:resourceAssignmentExpression>
       </bpmn:potentialOwner>
     </bpmn:userTask>

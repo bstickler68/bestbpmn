@@ -84,7 +84,11 @@ export function fromAssignee(assignee: Assignee): { type: string; attrs: Record<
       return { type: 'raci:Dynamic', attrs: assignee.of ? { orgRole: assignee.ref, of: assignee.of } : { orgRole: assignee.ref } };
     case 'firstOf':
     case 'approvalChain':
-      // Verschachtelte Schreibweisen stehen als Text.
+    case 'ref_role':
+    case 'unit':
+    case 'partner':
+      // Verschachtelte Schreibweisen, die Referenzrolle, die Einheit und der Partner stehen als Text;
+      // der Namensraum `raci` bleibt so unverändert.
       return { type: 'raci:Dynamic', attrs: { expression: formatAssignee(assignee) } };
   }
 }

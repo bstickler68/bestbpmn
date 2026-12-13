@@ -31,12 +31,57 @@ describe('RACI-Schreibweise', () => {
     expect(formatAssignees(assignees)).toBe(text);
   });
 
+  it('liest Einheiten mit und ohne „unter“', () => {
+    const text = 'role(first_level), unit(it), unit(it, unter)';
+    const { assignees, invalid } = parseAssignees(text);
+    expect(invalid).toEqual([]);
+    expect(assignees).toEqual([
+      { kind: 'role', ref: 'first_level' },
+      { kind: 'unit', ref: 'it' },
+      { kind: 'unit', ref: 'it', below: true },
+    ]);
+    expect(formatAssignees(assignees)).toBe(text);
+    expect(parseAssignees('unit(it, darunter), unit()').invalid).toEqual(['unit(it, darunter)', 'unit()']);
+  });
+
+  it('liest Partner und Freigabeketten mit Punkt im Namen', () => {
+    expect(parseAssignee('partner(acme.de)')).toEqual({ kind: 'partner', ref: 'acme.de' });
+    expect(parseAssignees('partner(Acme), partner(a, b)').invalid).toEqual(['partner(Acme)', 'partner(a, b)']);
+    const chain = parseAssignee('approvalChain(core.line, field(x))');
+    expect(chain).toEqual({ kind: 'approvalChain', name: 'core.line', start: { kind: 'field', ref: 'x' } });
+    expect(formatAssignee(chain!)).toBe('approvalChain(core.line, field(x))');
+  });
+
   it('meldet nicht lesbare Teile, statt sie stillschweigend zu verwerfen', () => {
     expect(parseAssignees('group(Autoren), Autoren, foo(x), initiator(x)')).toEqual({
       assignees: [{ kind: 'group', ref: 'Autoren' }],
       invalid: ['Autoren', 'foo(x)', 'initiator(x)'],
     });
     expect(parseAssignees('')).toEqual({ assignees: [], invalid: [] });
+  });
+});
+
+describe('Referenzrolle ref_role(…)', () => {
+  it('liest und schreibt zwei Feldnamen, auch in firstOf(…)', () => {
+    const ref = parseAssignee('ref_role( affected_service , owner )');
+    expect(ref).toEqual({ kind: 'ref_role', ref: 'affected_service', field: 'owner' });
+    expect(formatAssignee(ref!)).toBe('ref_role(affected_service, owner)');
+    expect(fieldsOf(ref!)).toEqual(['affected_service', 'owner']);
+    expect(fromAssignee(ref!)).toEqual({ type: 'raci:Dynamic', attrs: { expression: 'ref_role(affected_service, owner)' } });
+    const first = parseAssignee('firstOf(ref_role(affected_service, owner), field(responsible_person))');
+    expect(first && formatAssignee(first)).toBe('firstOf(ref_role(affected_service, owner), field(responsible_person))');
+    expect(parseAssignees('ref_role(owner), ref_role(a, b, c), ref_role(a, field(b))').invalid).toEqual(['ref_role(owner)', 'ref_role(a, b, c)', 'ref_role(a, field(b))']);
+  });
+
+  it('nimmt sie als Zuordnung einer Lane und warnt nur bei unbekannten Feldern', async () => {
+    const head = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:raci="urn:bestadd:raci:1.0" id="D" targetNamespace="t">`;
+    const lanes = `<bpmn:laneSet id="LS"><bpmn:lane id="Service" raci:assignee="ref_role(affected_service, owner)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>`;
+    const xml = `${head}<bpmn:process id="P" isExecutable="true">${lanes}<bpmn:userTask id="A" /></bpmn:process></bpmn:definitions>`;
+    const [known] = await deriveStatusModels(xml, { fields: ['affected_service', 'owner'] });
+    expect(known!.issues.filter((i) => i.code.startsWith('raci-') || i.code.startsWith('lane-'))).toEqual([]);
+    const [unknown] = await deriveStatusModels(xml, { fields: ['affected_service'] });
+    expect(unknown!.issues.filter((i) => i.code === 'raci-unknown-field').map((i) => [i.elementId, i.params?.field, i.severity])).toEqual([['A', 'owner', 'warning']]);
   });
 });
 
@@ -48,6 +93,9 @@ describe('firstOf(…) und approvalChain(…)', () => {
     expect(fieldsOf(first!)).toEqual(['coach', 'responsible_person']);
     const chain = parseAssignee('approvalChain(review, performerOf(Erstellen))');
     expect(chain).toEqual({ kind: 'approvalChain', name: 'review', start: { kind: 'performerOf', ref: 'Erstellen' } });
+    // Der Name darf eine Kette beim Schlüssel nennen, auch mit Punkten.
+    expect(parseAssignee('approvalChain(core.line, field(responsible_person))')).toMatchObject({ name: 'core.line' });
+    expect(parseAssignee('approvalChain(core., field(responsible_person))')).toBeUndefined();
     expect(formatAssignee(parseAssignee('approvalChain( field(responsible_person) )')!)).toBe('approvalChain(field(responsible_person))');
     // In einer Liste trennt nur das Komma außerhalb der Klammern.
     expect(parseAssignees('firstOf(field(a), initiator()), group(x)').assignees.map(formatAssignee)).toEqual([
@@ -84,8 +132,8 @@ describe('RACI im Modell', () => {
   it('liest R aus potentialOwner und A, C, I aus dem raci-Namensraum', async () => {
     const { elementsById } = await createModdle().fromXML(template);
     expect(readRaci(elementsById['Pruefen']!)).toEqual({
-      responsible: [{ kind: 'group', ref: 'reviewers' }],
-      accountable: [{ kind: 'group', ref: 'quality_management' }],
+      responsible: [{ kind: 'unit', ref: 'reviewers' }],
+      accountable: [{ kind: 'unit', ref: 'quality_management' }],
       consulted: [{ kind: 'field', ref: 'autor' }],
       informed: [],
     });
@@ -95,13 +143,13 @@ describe('RACI im Modell', () => {
   it('leitet die RACI-Matrix der Vorlage ab', async () => {
     const { rootElement } = await createModdle().fromXML(template);
     const [matrix] = deriveRaciMatrices(rootElement);
-    expect(matrix!.columns).toEqual(['group(authors)', 'group(quality_management)', 'group(reviewers)', 'field(autor)', 'initiator()']);
+    expect(matrix!.columns).toEqual(['unit(authors)', 'unit(quality_management)', 'unit(reviewers)', 'field(autor)', 'initiator()']);
     expect(matrix!.rows.map((r) => [r.elementId, r.cells])).toEqual([
-      ['Erstellen', { 'group(authors)': ['responsible'], 'group(quality_management)': ['informed'] }],
-      ['Pruefen', { 'group(reviewers)': ['responsible'], 'group(quality_management)': ['accountable'], 'field(autor)': ['consulted'] }],
+      ['Erstellen', { 'unit(authors)': ['responsible'], 'unit(quality_management)': ['informed'] }],
+      ['Pruefen', { 'unit(reviewers)': ['responsible'], 'unit(quality_management)': ['accountable'], 'field(autor)': ['consulted'] }],
       // Wie in der Elementtabelle: der Rücksprung „Überarbeiten“ vor dem Hauptweg mit „Freigeben“.
-      ['Ueberarbeiten', { 'group(authors)': ['responsible'] }],
-      ['Freigeben', { 'group(quality_management)': ['responsible'], 'initiator()': ['informed'] }],
+      ['Ueberarbeiten', { 'unit(authors)': ['responsible'] }],
+      ['Freigeben', { 'unit(quality_management)': ['responsible'], 'initiator()': ['informed'] }],
     ]);
     const tableIds = deriveElementTables(rootElement)[0]!.rows.filter((r) => r.type === 'task').map((r) => r.id);
     expect(matrix!.rows.map((r) => r.elementId)).toEqual(tableIds);
@@ -126,10 +174,11 @@ describe('RACI-Prüfregeln', () => {
 
   it('verlangt genau ein D je Benutzeraufgabe', async () => {
     expect(await codes('<bpmn:userTask id="A" />')).toEqual([['raci-missing-responsible', 'A']]);
-    expect(await codes(`<bpmn:userTask id="A">${owner('group(X), user(y)')}</bpmn:userTask>`)).toEqual([
+    expect(await codes(`<bpmn:userTask id="A">${owner('unit(X), user(y)')}</bpmn:userTask>`)).toEqual([
       ['raci-multiple-responsible', 'A'],
+      ['raci-forbidden-assignee', 'A'],
     ]);
-    expect(await codes(`<bpmn:userTask id="A">${owner('group(X), notPerformerOf(B)')}</bpmn:userTask>`)).toEqual([]);
+    expect(await codes(`<bpmn:userTask id="A">${owner('unit(X), notPerformerOf(B)')}</bpmn:userTask>`)).toEqual([]);
     expect(await codes('<bpmn:serviceTask id="S" />')).toEqual([]);
   });
 
@@ -145,35 +194,42 @@ describe('RACI-Prüfregeln', () => {
     );
     const [matrix] = deriveRaciMatrices(rootElement);
     expect(matrix!.rows.map((r) => [r.elementId, formatAssignees(r.raci.responsible), r.responsibleFromLane])).toEqual([
-      ['A', 'group(Autoren)', true],
-      ['B', 'group(Autoren), notPerformerOf(A)', true],
+      ['A', 'role(Autoren)', true],
+      ['B', 'role(Autoren), notPerformerOf(A)', true],
       ['C', 'field(autor)', true],
     ]);
   });
 
-  it('nimmt bei Lanes im Pool immer die Lane, den Pool nur ohne Lanes', async () => {
+  it('nimmt die Lane, bei einer Lane ohne Zuordnung das D vom Pool (gemischte Lanes)', async () => {
     const pool = `<bpmn:collaboration id="C1"><bpmn:participant id="Pool" name="Firma" processRef="P" raci:assignee="role(process_owner)" /></bpmn:collaboration>`;
     const withLanes = `${head}${pool}
       <bpmn:process id="P"><bpmn:laneSet id="LS">
-        <bpmn:lane id="L" name="Service-Desk" raci:assignee="group(service_desk)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
+        <bpmn:lane id="L" name="Service-Desk" raci:assignee="unit(service_desk)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
         <bpmn:lane id="L2"><bpmn:flowNodeRef>B</bpmn:flowNodeRef></bpmn:lane>
       </bpmn:laneSet><bpmn:userTask id="A" /><bpmn:userTask id="B" /></bpmn:process></bpmn:definitions>`;
     const rows = async (xml: string) => {
       const { rootElement } = await createModdle().fromXML(xml);
       return deriveRaciMatrices(rootElement)[0]!.rows.map((r) => [r.elementId, formatAssignees(r.raci.responsible)]);
     };
-    // B liegt in einer Lane ohne Zuordnung: kein D, auch nicht vom Pool.
+    // B liegt in einer Lane ohne Zuordnung: Es gilt das D am Pool, die Prüfung weist nur darauf hin.
     expect(await rows(withLanes)).toEqual([
-      ['A', 'group(service_desk)'],
-      ['B', ''],
+      ['A', 'unit(service_desk)'],
+      ['B', 'role(process_owner)'],
     ]);
+    const [model] = await deriveStatusModels(withLanes);
+    expect(model!.issues.filter((i) => i.code.startsWith('lane-')).map((i) => [i.code, i.severity, i.elementId, i.params.pool])).toEqual([
+      ['lane-uses-pool-role', 'warning', 'L2', 'Firma'],
+    ]);
+    // Ohne Zuordnung am Pool bleibt die leere Lane ein Fehler.
+    const [bare] = await deriveStatusModels(withLanes.replace(' raci:assignee="role(process_owner)"', ''));
+    expect(bare!.issues.filter((i) => i.code.startsWith('lane-')).map((i) => [i.code, i.elementId])).toEqual([['lane-without-role', 'L2']]);
     const withoutLanes = `${head}${pool}<bpmn:process id="P"><bpmn:userTask id="A" /></bpmn:process></bpmn:definitions>`;
     expect(await rows(withoutLanes)).toEqual([['A', 'role(process_owner)']]);
   });
 
   it('meldet eine Lane ohne Rolle oder Gruppe als Fehler', async () => {
     const lanes = `<bpmn:laneSet id="LS">
-      <bpmn:lane id="Ok" name="Service-Desk" raci:assignee="group(service_desk)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
+      <bpmn:lane id="Ok" name="Service-Desk" raci:assignee="unit(service_desk)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane>
       <bpmn:lane id="Leer"><bpmn:flowNodeRef>B</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>`;
     expect(await codes(`<bpmn:userTask id="A" /><bpmn:userTask id="B" />`, lanes)).toEqual([
       ['lane-without-role', 'Leer'],
@@ -183,59 +239,92 @@ describe('RACI-Prüfregeln', () => {
 
   it('erlaubt mehrere D an Multi-Instanz-Aufgaben', async () => {
     const mi = (parallel: boolean) =>
-      `<bpmn:userTask id="A"><bpmn:multiInstanceLoopCharacteristics isSequential="${!parallel}" />${owner('group(X), role(Y)')}</bpmn:userTask>`;
+      `<bpmn:userTask id="A"><bpmn:multiInstanceLoopCharacteristics isSequential="${!parallel}" />${owner('unit(X), role(Y)')}</bpmn:userTask>`;
     expect(await codes(mi(true))).toEqual([]);
     expect(await codes(mi(false))).toEqual([]);
     const lanes = `<bpmn:laneSet id="LS"><bpmn:lane id="L" name="Autoren"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>`;
     const { rootElement } = await createModdle().fromXML(`${head}<bpmn:process id="P">${lanes}${mi(true)}</bpmn:process></bpmn:definitions>`);
     // Das D aus der Lane steht vorn, die eigenen D bleiben; hervorgehoben wird nur die Lane-Spalte.
     const row = deriveRaciMatrices(rootElement)[0]!.rows[0]!;
-    expect(formatAssignees(row.raci.responsible)).toBe('group(Autoren), group(X), role(Y)');
-    expect(row.laneColumn).toBe('group(Autoren)');
-    expect(row.cells).toEqual({ 'group(Autoren)': ['responsible'], 'group(X)': ['responsible'], 'role(Y)': ['responsible'] });
+    expect(formatAssignees(row.raci.responsible)).toBe('role(Autoren), unit(X), role(Y)');
+    expect(row.laneColumn).toBe('role(Autoren)');
+    expect(row.cells).toEqual({ 'role(Autoren)': ['responsible'], 'unit(X)': ['responsible'], 'role(Y)': ['responsible'] });
   });
 
   it('verlangt an Multi-Instanz-Aufgaben mindestens zwei D', async () => {
     const mi = (type: string, text?: string) =>
       `<bpmn:${type} id="A"><bpmn:multiInstanceLoopCharacteristics />${text ? owner(text) : ''}</bpmn:${type}>`;
-    expect(await codes(mi('userTask', 'group(X)'))).toEqual([['multi-instance-single-responsible', 'A']]);
+    expect(await codes(mi('userTask', 'unit(X)'))).toEqual([['multi-instance-single-responsible', 'A']]);
     expect(await codes(mi('serviceTask'))).toEqual([['multi-instance-single-responsible', 'A']]);
     // Fehlt D an einer Benutzeraufgabe ganz, reicht die Meldung „kein D“.
     expect(await codes(mi('userTask'))).toEqual([['raci-missing-responsible', 'A']]);
     // notPerformerOf zählt nicht als D.
-    expect(await codes(mi('userTask', 'group(X), notPerformerOf(B)'))).toEqual([['multi-instance-single-responsible', 'A']]);
+    expect(await codes(mi('userTask', 'unit(X), notPerformerOf(B)'))).toEqual([['multi-instance-single-responsible', 'A']]);
     // Teilprozesse sind ausgenommen.
     expect(await codes(`<bpmn:subProcess id="S"><bpmn:multiInstanceLoopCharacteristics /></bpmn:subProcess>`)).toEqual([]);
     // Das D aus der Lane zählt mit.
-    const lanes = `<bpmn:laneSet id="LS"><bpmn:lane id="L" name="Autoren" raci:assignee="group(Autoren)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>`;
+    const lanes = `<bpmn:laneSet id="LS"><bpmn:lane id="L" name="Autoren" raci:assignee="unit(Autoren)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>`;
     expect(await codes(mi('userTask'), lanes)).toEqual([['multi-instance-single-responsible', 'A']]);
-    expect(await codes(mi('userTask', 'group(X)'), lanes)).toEqual([]);
+    expect(await codes(mi('userTask', 'unit(X)'), lanes)).toEqual([]);
   });
 
-  it('warnt bei Rollen und Gruppen, die die Tabelle nicht kennt', async () => {
+  it('warnt bei Rollen und Einheiten, die die Tabelle nicht kennt', async () => {
     const { deriveStatusModels: derive } = await import('../src/index.js');
     // Die Regeln für IT-Services und Aktionen haben eigene Tests.
     const deriveStatusModels = (...[xml, catalog, options]: Parameters<typeof derive>) =>
       derive(xml, catalog, { ...options, disabledRules: ['task-without-service', 'service-task-without-action', ...(options?.disabledRules ?? [])] });
     const [m] = await deriveStatusModels(
-      `${head}<bpmn:process id="P"><bpmn:userTask id="A">${owner('group(gibts_nicht)')}</bpmn:userTask>
-       <bpmn:userTask id="B">${owner('role(process_owner)')}</bpmn:userTask></bpmn:process></bpmn:definitions>`,
-      { roles: [{ id: 'process_owner', name: 'Process owner', kind: 'role' }] },
+      `${head}<bpmn:process id="P"><bpmn:userTask id="A">${owner('role(gibts_nicht)')}</bpmn:userTask>
+       <bpmn:userTask id="B">${owner('role(process_owner)')}</bpmn:userTask>
+       <bpmn:userTask id="C">${owner('unit(it, unter)')}</bpmn:userTask>
+       <bpmn:userTask id="U">${owner('unit(einkauf)')}</bpmn:userTask></bpmn:process></bpmn:definitions>`,
+      { roles: [{ id: 'process_owner', name: 'Process owner', kind: 'role' }, { id: 'it', name: 'IT', kind: 'unit' }] },
     );
     expect(m!.issues).toEqual([
-      expect.objectContaining({ code: 'raci-unknown-assignee', severity: 'warning', elementId: 'A', params: { element: 'A', assignee: 'group(gibts_nicht)' } }),
+      expect.objectContaining({ code: 'raci-unknown-assignee', severity: 'warning', elementId: 'A', params: { element: 'A', assignee: 'role(gibts_nicht)' } }),
+      expect.objectContaining({ code: 'raci-unknown-assignee', severity: 'warning', elementId: 'U', params: { element: 'U', assignee: 'unit(einkauf)' } }),
     ]);
   });
 
+  it('weist Personen, Gruppen und orgRole(…) als Zuordnung ab', async () => {
+    const [m] = await deriveStatusModels(
+      `${head}<bpmn:collaboration id="C1"><bpmn:participant id="Pool" name="Firma" processRef="P" raci:assignee="group(alle)" /></bpmn:collaboration>
+       <bpmn:process id="P"><bpmn:laneSet id="LS"><bpmn:lane id="L" name="Leute" raci:assignee="user(mmeier)"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>
+       <bpmn:userTask id="A" />
+       <bpmn:userTask id="B">${owner('group(autoren)')}<bpmn:extensionElements><raci:informed><raci:dynamic orgRole="Leitung" /></raci:informed></bpmn:extensionElements></bpmn:userTask>
+       </bpmn:process></bpmn:definitions>`,
+    );
+    const forbidden = m!.issues.filter((i) => i.code === 'raci-forbidden-assignee');
+    expect(forbidden.every((i) => i.severity === 'error')).toBe(true);
+    expect(forbidden.map((i) => [i.elementId, i.params?.assignee])).toEqual(
+      expect.arrayContaining([
+        ['Pool', 'group(alle)'],
+        ['L', 'user(mmeier)'],
+        ['B', 'group(autoren)'],
+        ['B', 'orgRole(Leitung)'],
+      ]),
+    );
+    // Die Lane meldet ihr D selbst; die Aufgabe darin nicht noch einmal.
+    expect(forbidden.filter((i) => i.elementId === 'A')).toEqual([]);
+    // Ein Lane-Name allein gilt als Rolle und ist erlaubt.
+    const [named] = await deriveStatusModels(
+      `${head}<bpmn:process id="P"><bpmn:laneSet id="LS"><bpmn:lane id="L" name="Einkauf"><bpmn:flowNodeRef>A</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet><bpmn:userTask id="A" /></bpmn:process></bpmn:definitions>`,
+    );
+    expect(named!.issues.filter((i) => i.code === 'raci-forbidden-assignee')).toEqual([]);
+  });
+
   it('erlaubt höchstens ein E, aber mehrere M und I', async () => {
-    const task = (ext: string) => `<bpmn:userTask id="A"><bpmn:extensionElements>${ext}</bpmn:extensionElements>${owner('group(X)')}</bpmn:userTask>`;
+    const task = (ext: string) => `<bpmn:userTask id="A"><bpmn:extensionElements>${ext}</bpmn:extensionElements>${owner('unit(X)')}</bpmn:userTask>`;
     expect(
-      await codes(task('<raci:accountable><raci:group ref="Q" /><raci:user ref="u" /></raci:accountable>')),
-    ).toEqual([['raci-multiple-accountable', 'A']]);
+      await codes(task('<raci:accountable><raci:dynamic expression="unit(Q)" /><raci:user ref="u" /></raci:accountable>')),
+    ).toEqual([
+      ['raci-multiple-accountable', 'A'],
+      ['raci-forbidden-assignee', 'A'],
+    ]);
     expect(
       await codes(
         task(
-          '<raci:accountable><raci:group ref="Q" /></raci:accountable><raci:consulted><raci:group ref="a" /><raci:group ref="b" /></raci:consulted><raci:informed><raci:group ref="c" /><raci:group ref="d" /></raci:informed>',
+          '<raci:accountable><raci:dynamic expression="unit(Q)" /></raci:accountable><raci:consulted><raci:dynamic expression="unit(a)" /><raci:dynamic expression="unit(b)" /></raci:consulted><raci:informed><raci:dynamic expression="unit(c)" /><raci:dynamic expression="unit(d)" /></raci:informed>',
         ),
       ),
     ).toEqual([]);
@@ -263,9 +352,9 @@ describe('RACI-Prüfregeln', () => {
   });
 
   it('meldet unbekannte Rollen und Gruppen auch in firstOf(…)', async () => {
-    const xml = `${head}<bpmn:process id="P"><bpmn:userTask id="A">${owner('firstOf(field(coach), group(gibtsnicht))')}</bpmn:userTask></bpmn:process></bpmn:definitions>`;
+    const xml = `${head}<bpmn:process id="P"><bpmn:userTask id="A">${owner('firstOf(field(coach), unit(gibtsnicht))')}</bpmn:userTask></bpmn:process></bpmn:definitions>`;
     const [m] = await deriveStatusModels(xml, { roles: [{ id: 'owner', name: 'Owner', kind: 'role' }] });
-    expect(m!.issues.filter((i) => i.code === 'raci-unknown-assignee').map((i) => i.params.assignee)).toEqual(['group(gibtsnicht)']);
+    expect(m!.issues.filter((i) => i.code === 'raci-unknown-assignee').map((i) => i.params.assignee)).toEqual(['unit(gibtsnicht)']);
   });
 });
 
@@ -276,13 +365,13 @@ describe('Pools ohne Swimlanes', () => {
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:raci="urn:bestadd:raci:1.0" id="D" targetNamespace="t">
   <bpmn:collaboration id="C">
     <bpmn:participant id="PoolA" name="Autoren" processRef="PA" />
-    <bpmn:participant id="PoolB" name="Prüfteam" processRef="PB" raci:assignee="group(reviewers)" />
+    <bpmn:participant id="PoolB" name="Prüfteam" processRef="PB" raci:assignee="unit(reviewers)" />
     <bpmn:participant id="PoolC" processRef="PC" />
   </bpmn:collaboration>
   <bpmn:process id="PA"><bpmn:userTask id="Schreiben" name="Schreiben" /></bpmn:process>
   <bpmn:process id="PB">
     <bpmn:userTask id="Pruefen" name="Prüfen">
-      <bpmn:extensionElements><raci:consulted><raci:group ref="Autoren" /></raci:consulted></bpmn:extensionElements>
+      <bpmn:extensionElements><raci:consulted><raci:role ref="Autoren" /></raci:consulted></bpmn:extensionElements>
     </bpmn:userTask>
   </bpmn:process>
   <bpmn:process id="PC"><bpmn:task id="Ablegen" name="Ablegen" /></bpmn:process>
@@ -291,10 +380,10 @@ describe('Pools ohne Swimlanes', () => {
   it('nimmt D aus dem Pool, auch nur aus seinem Namen, und bildet eine gemeinsame Tabelle', async () => {
     const { rootElement } = await createModdle().fromXML(xml);
     const matrix = combineRaciMatrices(deriveRaciMatrices(rootElement));
-    expect(matrix.columns).toEqual(['group(Autoren)', 'group(reviewers)']);
+    expect(matrix.columns).toEqual(['role(Autoren)', 'unit(reviewers)']);
     expect(matrix.rows.map((r) => [r.elementId, r.cells, r.responsibleFromLane])).toEqual([
-      ['Schreiben', { 'group(Autoren)': ['responsible'] }, true],
-      ['Pruefen', { 'group(reviewers)': ['responsible'], 'group(Autoren)': ['consulted'] }, true],
+      ['Schreiben', { 'role(Autoren)': ['responsible'] }, true],
+      ['Pruefen', { 'unit(reviewers)': ['responsible'], 'role(Autoren)': ['consulted'] }, true],
       ['Ablegen', {}, false],
     ]);
   });

@@ -4,7 +4,7 @@ import { useService } from 'bpmn-js-properties-panel';
 import { allowedRuleKinds, RULE_KINDS, type RuleKind } from '@bestbpmn/model';
 import type { BestbpmnConfig } from './attributes';
 import { resolveI18n, type BestbpmnI18n } from './i18n';
-import { findRules, ruleKindsOf, UPDATE_RULES } from './rules';
+import { findRules, processOutputStatus, ruleKindsOf, UPDATE_RULES } from './rules';
 import { is, type DiagramElement } from './util';
 
 // Nach den Zusatzattributen, damit „Regeln“ am Ende steht.
@@ -13,7 +13,8 @@ const LOW_PRIORITY = 350;
 /**
  * Gruppe „Regeln“ an Aktivitäten: Kennzeichen als Checkboxen und eine Beschreibung in Worten.
  * Aufgaben, die niemand abschließt, bieten nur Start- und Folgeaktionen an; ein dort schon gesetztes
- * anderes Kennzeichen bleibt sichtbar, damit man es abwählen kann.
+ * anderes Kennzeichen bleibt sichtbar, damit man es abwählen kann. An einer Ausgabe auf „Prozess“ stehen die
+ * Regeln, die nur für dieses Ergebnis gelten, ohne Startaktion: Das Ergebnis steht erst beim Abschluss fest.
  */
 export default class RulesPropertiesProvider {
   static $inject = ['propertiesPanel', 'config.bestbpmn'];
@@ -28,6 +29,9 @@ export default class RulesPropertiesProvider {
   getGroups(element: DiagramElement) {
     return (groups: any[]) => {
       const bo = element.businessObject;
+      if (processOutputStatus(bo) !== undefined) {
+        return this.resultGroup(element, groups);
+      }
       if (!is(bo, 'bpmn:Activity')) {
         return groups;
       }
@@ -49,6 +53,22 @@ export default class RulesPropertiesProvider {
       groups.push({ id: 'bestbpmn-rules', label: t('panel.rules'), entries });
       return groups;
     };
+  }
+
+  /** Regeln für ein Ergebnis an der Ausgabe auf „Prozess“. */
+  private resultGroup(element: DiagramElement, groups: any[]) {
+    const { t } = this.i18n;
+    const bo = element.businessObject;
+    const task = bo.$parent;
+    const allowed: readonly RuleKind[] = (task && is(task, 'bpmn:Activity') ? allowedRuleKinds(task as any) : RULE_KINDS).filter((k) => k !== 'start_action');
+    const set = ruleKindsOf(bo);
+    const entries: any[] = [{ id: 'bestbpmn-rules-hint', component: Hint, text: t('panel.rulesOnResultHint') }];
+    for (const kind of RULE_KINDS.filter((k) => allowed.includes(k) || set.includes(k))) {
+      entries.push({ id: `bestbpmn-rules-${kind}`, component: KindEntry, isEdited: isCheckboxEntryEdited, kind, label: t(`ruleKind.${kind}`) });
+    }
+    entries.push({ id: 'bestbpmn-rules-description', component: DescriptionEntry, isEdited: isTextAreaEntryEdited, i18n: this.i18n });
+    groups.push({ id: 'bestbpmn-rules', label: t('panel.rulesOnResult'), entries });
+    return groups;
   }
 }
 

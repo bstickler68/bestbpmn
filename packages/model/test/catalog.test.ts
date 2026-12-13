@@ -15,8 +15,9 @@ describe('Katalog-Datei', () => {
   });
 
   it('lässt leere und fehlende Tabellen weg', () => {
+    // Ältere Kataloge mit Gruppen: Die Gruppe wird zur Organisationseinheit.
     const { catalog } = parseCatalog('{ "states": [], "roles": [{ "id": "einkauf", "name": "Einkauf", "kind": "group" }] }');
-    expect(catalog).toEqual({ roles: [{ id: 'einkauf', name: 'Einkauf', kind: 'group' }] });
+    expect(catalog).toEqual({ roles: [{ id: 'einkauf', name: 'Einkauf', kind: 'unit' }] });
     expect(isEmptyCatalog(parseCatalog('{}').catalog)).toBe(true);
   });
 

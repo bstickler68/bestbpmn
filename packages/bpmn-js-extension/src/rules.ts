@@ -1,4 +1,4 @@
-import { RULE_KINDS, type RuleKind } from '@bestbpmn/model';
+import { isProcessObjectName, parseStateLabel, RULE_KINDS, type RuleKind } from '@bestbpmn/model';
 import { is, type BusinessObject, type DiagramElement } from './util';
 
 export const UPDATE_RULES = 'bestbpmn.rules.update';
@@ -76,6 +76,19 @@ export default class UpdateRulesHandler {
   revert() {
     return [];
   }
+}
+
+/**
+ * Status, den eine Ausgabe auf „Prozess“ setzt, oder `undefined`, wenn die Verbindung keine solche Ausgabe ist.
+ * An solchen Ausgaben stehen „Text in der Auswahl“ und die Regeln für dieses Ergebnis.
+ */
+export function processOutputStatus(bo: BusinessObject | undefined): string | undefined {
+  if (!bo || !is(bo, 'bpmn:DataOutputAssociation')) return undefined;
+  const target = bo.targetRef;
+  if (!is(target, 'bpmn:DataObjectReference')) return undefined;
+  const label = parseStateLabel(target.name);
+  if (!isProcessObjectName(target.dataObjectRef?.name ?? label?.object)) return undefined;
+  return (target.dataState?.key as string | undefined) ?? target.dataState?.name ?? label?.state ?? '';
 }
 
 /** Registriert den Befehl beim Start des Modellierers. */

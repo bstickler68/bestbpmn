@@ -9,20 +9,33 @@ export const ISSUE_CODES: readonly IssueCode[] = [
   'label-state-mismatch',
   'state-only-in-label',
   'input-state-never-set',
+  'multiple-entry-states',
   'state-key-conflict',
   'raci-missing-responsible',
   'raci-multiple-responsible',
   'multi-instance-single-responsible',
   'raci-multiple-accountable',
   'raci-unknown-assignee',
+  'raci-forbidden-assignee',
   'raci-unknown-field',
   'lane-without-role',
+  'lane-uses-pool-role',
   'task-without-service',
   'multiple-none-start-events',
   'service-task-without-action',
   'multiple-actions',
   'script-task-without-action',
   'internal-action-not-on-script-task',
+  'start-channel-not-start',
+  'start-channel-unknown',
+  'start-channel-without-message',
+  'start-channel-duplicate',
+  'due-timer-unknown-source',
+  'due-timer-at-start',
+  'due-timer-activity-not-boundary',
+  'due-timer-multi-instance',
+  'due-timer-with-value',
+  'due-timer-without-date',
   'flow-without-condition',
   'conditional-flows-without-default',
   'unknown-result-condition',
@@ -46,6 +59,7 @@ export const ISSUE_CODES: readonly IssueCode[] = [
   'symbol-invalid-connection',
   'data-at-start-or-end',
   'document-not-input',
+  'document-without-ref',
   'document-ref-and-href',
   'legacy-links-attribute',
 ];
@@ -54,7 +68,8 @@ export const ISSUE_CODES: readonly IssueCode[] = [
  * Regelprofile. `document` passt zu Diagrammen, die nur dokumentieren, etwa aus bpmn.io übernommene
  * Modelle ohne Zuständigkeiten: Es verlangt kein D an jeder Benutzeraufgabe, keine Rolle an jeder Lane, keine zwei D an
  * Multi-Instanz-Aufgaben, keinen IT-Service an Benutzer- und Serviceaufgaben, keine Bedingung an jedem Weg
- * nach einer Verzweigung, nur ein leeres Startereignis und keine Aktion an automatischen Aufgaben.
+ * nach einer Verzweigung, nur ein leeres Startereignis, keine Aktion an automatischen Aufgaben und
+ * keinen Hinweis auf Timer bis zur Fälligkeit oder auf Lanes, die das D vom Pool übernehmen.
  * `complete` prüft alles.
  */
 export type RuleProfile = 'document' | 'complete';
@@ -64,12 +79,14 @@ export const RULE_PROFILES: Record<RuleProfile, readonly IssueCode[]> = {
     'raci-missing-responsible',
     'multi-instance-single-responsible',
     'lane-without-role',
+    'lane-uses-pool-role',
     'task-without-service',
     'multiple-none-start-events',
     'service-task-without-action',
     'script-task-without-action',
     'flow-without-condition',
     'conditional-flows-without-default',
+    'due-timer-without-date',
   ],
   complete: [],
 };

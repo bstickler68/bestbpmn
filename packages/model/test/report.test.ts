@@ -37,7 +37,7 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
         </bestadd:attributes>
       </bpmn:extensionElements>
       <bpmn:dataInputAssociation id="A2"><bpmn:sourceRef>Ref_Antrag</bpmn:sourceRef></bpmn:dataInputAssociation>
-      <bpmn:potentialOwner id="O1"><bpmn:resourceAssignmentExpression id="E1"><bpmn:formalExpression>group(Sachbearbeitung)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
+      <bpmn:potentialOwner id="O1"><bpmn:resourceAssignmentExpression id="E1"><bpmn:formalExpression>role(Sachbearbeitung)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="Entscheidung" name="Genehmigt?" default="F_Nein" />
     <bpmn:manualTask id="Genehmigen" name="Genehmigen">
@@ -210,7 +210,7 @@ describe('Steckbrief', () => {
     expect(profile.inputs).toEqual([]);
     expect(profile.outputs).toEqual([]);
     expect(profile.upstream).toEqual([]);
-    expect(profile.resources.people).toEqual(['group(Sachbearbeitung)']);
+    expect(profile.resources.people).toEqual(['role(Sachbearbeitung)']);
     expect(profile.resources.documents).toEqual([{ id: 'Ref_Antrag', name: 'Antrag' }]);
     expect(profile.resources.links).toEqual([{ href: 'https://example.org/anleitung', title: 'Anleitung' }]);
     expect(profile.resources.systems).toEqual([

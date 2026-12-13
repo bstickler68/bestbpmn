@@ -78,9 +78,10 @@ anderer Werkzeuge (z. B. `camunda:`, `zeebe:`) behalten diese beim Speichern.
   Strg+Y (auch Strg+Umschalt+Z). In Eingabefeldern gilt das Rückgängig des Feldes.
 - **Modellname.** Hat eine geöffnete Datei keinen Modellnamen, gilt der Dateiname ohne Endung.
 - **IDs** vergibt bestbpmn selbst; das Eigenschaftenpanel zeigt sie nur an.
-- **DEMI-Matrix.** Sie bleibt immer eine Tabelle mit einer Spalte je Rolle oder Gruppe, auch bei
-  mehreren Pools. Ein Pool ohne Swimlanes wirkt wie eine Swimlane: Seine Rolle oder Gruppe,
-  sonst sein Name, ist D für alle Aktivitäten darin. Dieses D ist kursiv und lässt sich an der
+- **DEMI-Matrix.** Sie bleibt immer eine Tabelle mit einer Spalte je Rolle oder Einheit, auch bei
+  mehreren Pools. Ein Pool ohne Swimlanes wirkt wie eine Swimlane: Seine Rolle oder Einheit,
+  sonst sein Name, ist D für alle Aktivitäten darin. Hat der Pool Lanes, gilt seine Zuordnung für
+  die Aufgaben in Lanes ohne eigene (gemischte Lanes). Dieses D ist kursiv und lässt sich an der
   Aufgabe nicht entfernen; Multi-Instanz-Aufgaben dürfen weitere D haben. Die Aktivitäten stehen
   in derselben Reihenfolge wie in der Elementtabelle des Gesamtdokuments.
 - **Hintergrundfarbe.** Das Pinselsymbol am Element (neben dem Schraubenschlüssel) bietet fünf
@@ -107,8 +108,17 @@ anderer Werkzeuge (z. B. `camunda:`, `zeebe:`) behalten diese beim Speichern.
   „Status“ ein eigener Text für die Auswahl beim Abschluss eintragen, z. B. „Zurückweisen“ statt
   „Abgelehnt“ (`bestadd:resultLabel`). Die Bedingung am Weg zeigt dann „Zurückweisen · Abgelehnt“.
 - **Dynamische Lanes.** Im Suchfeld einer Lane oder eines Pools lässt sich statt einer Rolle oder
-  Gruppe auch `field(coach)`, `firstOf(field(coach), field(responsible_person))` oder
-  `approvalChain(field(responsible_person))` tippen; der Name der Lane bleibt dann frei.
+  Einheit auch `field(coach)`, `ref_role(affected_service, owner)`, `partner(acme)`,
+  `firstOf(field(coach), field(responsible_person))` oder `approvalChain(field(responsible_person))`
+  tippen; der Name der Lane bleibt dann frei.
+- **Rollen und Organisationseinheiten.** Zuständig sind `role(…)`, `unit(…)` oder `unit(…, unter)`
+  (Einheit samt Untereinheiten) und `partner(…)`. Personen und Gruppen stehen nie im Modell:
+  `user(…)`, `group(…)` und `orgRole(…)` meldet die Prüfung als Fehler.
+- **Eingangsstatus.** Eine Eingabe „Prozess [x]“ an der ersten Aktivität nach einem Startereignis
+  setzt x, sobald die Aktivität beginnt; die Status-Ansicht zeigt „(beim Beginn)“.
+- **Fälligkeit und Startkanal.** Zeitgeber können bis zur Fälligkeit des Records oder der Aktivität
+  warten (`bestadd:dueDate`), Startereignisse tragen einen Startkanal wie Portal oder Mail
+  (`bestadd:channel`). bestbpmn speichert und prüft beides; wirksam wird es erst beim Ausführen.
 - **Planwerte** (standardmäßig aus). Der Schalter „Planwerte“ in der Kopfzeile blendet an
   Aufgaben, wartenden Ereignissen und Wegen die Gruppe „Planwerte“ ein: Aufwand von D, E und M
   je Ausführung, Dauer, Anzahl Instanzen und Wahrscheinlichkeiten (`bestadd:timing`,
@@ -144,7 +154,8 @@ anderer Werkzeuge (z. B. `camunda:`, `zeebe:`) behalten diese beim Speichern.
   Bedingung, Prüfung, Maske, Start- oder Folgeaktion gibt, und beschreibt sie in Worten.
   Aufgaben, die niemand abschließt (z. B. Service- oder Skriptaufgaben), haben nur Start- und
   Folgeaktionen. Im Diagramm steht dann „§ n“ an der Aktivität, im Gesamtdokument ein Absatz
-  „Regeln (…)“ beim Schritt.
+  „Regeln (…)“ beim Schritt. Regeln, die nur bei einem Ergebnis gelten, stehen an der
+  Output-Verknüpfung auf „Prozess“ („Regeln für dieses Ergebnis“, ohne Startaktion).
 - **Eigenschaften ausblenden.** Die schmale Leiste links vom Eigenschaftenbereich klappt ihn
   auf und zu, damit das Diagramm auf kleinen Bildschirmen mehr Platz hat.
 
@@ -161,7 +172,7 @@ Browsers, dort auch „Als PDF speichern“:
 - **Steckbrief** (ohne Grafik): Name, Zweck und Beschreibung, Auslöser (Startereignisse),
   Endzustand (Endereignisse), erste und letzte Aktivität, vor- und nachgelagerte Prozesse,
   Schnittstellen (Input vor Startereignissen, Output hinter Endereignissen, jeweils mit Typ,
-  Partnerprozess und Ereignis) und Ressourcen: Personell (Rollen und Gruppen
+  Partnerprozess und Ereignis) und Ressourcen: Personell (Rollen und Einheiten
   aus der DEMI-Matrix), Dokumente (Datenobjekte, die in Aktivitäten eingehen; Unterlagen als Link),
   Systeme (IT-Services).
 - **Gesamtdokument**: Prozessinformationen (mit vor- und nachgelagerten Prozessen, Inputs und
@@ -187,9 +198,9 @@ Querformat.
 
 ## Status, Rollen und Prüfregeln
 
-- **Freitext ist der Normalfall.** Status, Rollen und Gruppen werden im Eigenschaftenpanel
+- **Freitext ist der Normalfall.** Status, Rollen und Einheiten werden im Eigenschaftenpanel
   einfach eingetippt. Was im Modell schon vorkommt, wird beim nächsten Mal vorgeschlagen.
-- **Eigener Katalog, freiwillig.** Unter „Einstellungen“ lassen sich Status, Rollen/Gruppen
+- **Eigener Katalog, freiwillig.** Unter „Einstellungen“ lassen sich Status, Rollen/Einheiten
   und IT-Services als Tabellen pflegen, als `bestbpmn-katalog.json` exportieren und
   importieren. Der Katalog liegt nur im Browser des jeweiligen PCs.
 - **Prüfregeln als Profil.** „Dokumentieren“ (Standard) verlangt kein D an jeder Aufgabe,
@@ -207,7 +218,7 @@ Querformat.
 | `packages/bpmn-js-extension` | bpmn-js-Module: Datenobjekt „Prozess“, Eigenschaftenpanel, Rollen-Suchfeld, Live-Prüfung |
 | `packages/model` | Namensräume, Statusableitung aus dataStates, RACI/DEMI-Matrix, Prüfregeln (ohne Oberfläche) |
 | `packages/i18n` | Texte auf Deutsch und Englisch |
-| `templates` | Beispielprozesse und Beispielkatalog (Status, Rollen/Gruppen, IT-Services) |
+| `templates` | Beispielprozesse und Beispielkatalog (Status, Rollen/Einheiten, IT-Services) |
 
 ## Prüfen
 

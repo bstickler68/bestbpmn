@@ -54,14 +54,16 @@ describe('Regelprofile', () => {
         'multiple-none-start-events',
         'service-task-without-action',
         'script-task-without-action',
+        'lane-uses-pool-role',
+        'due-timer-without-date',
       ]),
     ).toBe('document');
     expect(matchRuleProfile([])).toBe('complete');
     expect(matchRuleProfile(['unknown-state'])).toBeUndefined();
   });
 
-  it('kennt alle 46 Regeln', () => {
-    expect(new Set(ISSUE_CODES).size).toBe(46);
+  it('kennt alle 60 Regeln', () => {
+    expect(new Set(ISSUE_CODES).size).toBe(60);
   });
 });
 

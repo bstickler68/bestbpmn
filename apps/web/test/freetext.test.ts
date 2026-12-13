@@ -108,8 +108,8 @@ describe('Status als Freitext', () => {
   });
 });
 
-describe('Rollen und Gruppen als Freitext', () => {
-  it('legt neue Gruppen an und schlägt sie danach im ganzen Modell vor', async () => {
+describe('Rollen und Einheiten als Freitext', () => {
+  it('legt neue Einheiten an und schlägt sie danach im ganzen Modell vor', async () => {
     await setup();
     const first = create('bpmn:UserTask', 200);
     const second = create('bpmn:UserTask', 400);
@@ -119,20 +119,20 @@ describe('Rollen und Gruppen als Freitext', () => {
 
     const entry = () => container.querySelector('[data-entry-id="bestbpmn-raci-responsible"]')!;
     await type(entry().querySelector('input')!, 'Einkauf');
-    expect(results(entry())).toEqual(['„Einkauf“ als neue Gruppe', '„Einkauf“ als neue Rolle']);
-    pick(entry(), 'group(Einkauf)');
+    expect(results(entry())).toEqual(['„Einkauf“ als neue Einheit', '„Einkauf“ als neue Rolle']);
+    pick(entry(), 'unit(Einkauf)');
     await nextTick();
-    expect(readRaci(first.businessObject).responsible).toEqual([{ kind: 'group', ref: 'Einkauf' }]);
+    expect(readRaci(first.businessObject).responsible).toEqual([{ kind: 'unit', ref: 'Einkauf' }]);
     // Ohne Katalog ist Freitext normal und wird nicht als „nicht im Katalog“ markiert.
-    expect(entry().textContent).toContain('Einkauf (Gruppe)');
+    expect(entry().textContent).toContain('Einkauf (Einheit)');
     expect(entry().textContent).not.toContain('nicht im Katalog');
 
     get('selection').select(second);
     await nextTick();
     await type(entry().querySelector('input')!, 'ein');
-    expect(results(entry())).toEqual(['Einkauf (Gruppe)', '„ein“ als neue Gruppe', '„ein“ als neue Rolle']);
-    pick(entry(), 'group(Einkauf)');
-    expect(readRaci(second.businessObject).responsible).toEqual([{ kind: 'group', ref: 'Einkauf' }]);
+    expect(results(entry())).toEqual(['Einkauf (Einheit)', '„ein“ als neue Einheit', '„ein“ als neue Rolle']);
+    pick(entry(), 'unit(Einkauf)');
+    expect(readRaci(second.businessObject).responsible).toEqual([{ kind: 'unit', ref: 'Einkauf' }]);
     get('selection').select(null);
     await nextTick();
   });
@@ -172,7 +172,7 @@ describe('Einstellungen', () => {
     const onChange = vi.fn();
     renderRulesPanel(div, disabledRulesOf('document'), t, onChange);
     expect(div.querySelector<HTMLSelectElement>('#rule-profile')!.value).toBe('document');
-    expect(div.querySelectorAll('input[type="checkbox"]')).toHaveLength(46);
+    expect(div.querySelectorAll('input[type="checkbox"]')).toHaveLength(60);
     expect(div.querySelector<HTMLInputElement>('[data-rule="lane-without-role"]')!.checked).toBe(false);
 
     const box = div.querySelector<HTMLInputElement>('[data-rule="unknown-state"]')!;
@@ -180,7 +180,9 @@ describe('Einstellungen', () => {
     box.dispatchEvent(new Event('change'));
     expect([...onChange.mock.calls[0]![0]].sort()).toEqual([
       'conditional-flows-without-default',
+      'due-timer-without-date',
       'flow-without-condition',
+      'lane-uses-pool-role',
       'lane-without-role',
       'multi-instance-single-responsible',
       'multiple-none-start-events',
@@ -199,7 +201,7 @@ describe('Einstellungen', () => {
   it('bearbeitet den Katalog und bildet fehlende IDs aus dem Namen', () => {
     const div = document.createElement('div');
     const applied: CatalogFile[] = [];
-    const example: CatalogFile = { roles: [{ id: 'einkauf', name: 'Purchasing', kind: 'group', translations: { de: 'Einkauf' } }] };
+    const example: CatalogFile = { roles: [{ id: 'einkauf', name: 'Purchasing', kind: 'unit', translations: { de: 'Einkauf' } }] };
     renderCatalogEditor(div, { t, catalog: {}, example, onApply: (c) => applied.push(c) });
     expect(div.textContent).toContain('Kein Katalog');
 

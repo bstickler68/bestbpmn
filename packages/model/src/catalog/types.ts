@@ -21,30 +21,32 @@ export interface StatusDefinition {
 }
 
 /**
- * Ein Eintrag der Rollen- und Gruppentabelle. Im Modell steht nur die ID,
- * geschrieben als `group(id)` oder `role(id)`.
+ * Ein Eintrag aus der Organisation, den Modelle nennen dürfen. Im Modell steht nur die ID,
+ * geschrieben als `role(id)`, `unit(id)` oder `partner(id)`.
  */
 export interface RoleDefinition {
   id: string;
   /** Name auf Englisch, der Standardsprache. */
   name: string;
-  /** `group`: Personen wie der Service-Desk. `role`: eine Funktion wie Prozessverantwortlicher. */
-  kind: 'group' | 'role';
+  /** `role`: Rolle, Funktion, Planstelle oder Geschäftsposition. `unit`: Organisationseinheit. `partner`: externer Partner. */
+  kind: 'role' | 'unit' | 'partner';
+  /** Bei Einheiten die übergeordnete Einheit, für die Anzeige als Baum. */
+  parentId?: string | null;
   translations?: Partial<Record<Language, string>>;
   description?: string;
 }
 
-/** Die Zuordnung zu einem Eintrag der Rollen- und Gruppentabelle, z. B. `{ kind: 'group', ref: 'service_desk' }`. */
-export function roleAssignee(role: RoleDefinition): { kind: 'group' | 'role'; ref: string } {
+/** Die Zuordnung zu einem Eintrag der Organisation, z. B. `{ kind: 'role', ref: 'first_level' }`. */
+export function roleAssignee(role: RoleDefinition): { kind: 'role' | 'unit' | 'partner'; ref: string } {
   return { kind: role.kind, ref: role.id };
 }
 
-/** Sucht den Tabelleneintrag zu einer Zuordnung `group(id)` oder `role(id)`. */
+/** Sucht den Eintrag zu einer Zuordnung `role(id)`, `unit(id)` oder `partner(id)`. */
 export function findRole(
   roles: RoleDefinition[] | undefined,
   assignee: { kind: string; ref?: string } | undefined,
 ): RoleDefinition | undefined {
-  return assignee && (assignee.kind === 'group' || assignee.kind === 'role')
+  return assignee && (assignee.kind === 'unit' || assignee.kind === 'role' || assignee.kind === 'partner')
     ? roles?.find((r) => r.kind === assignee.kind && r.id === assignee.ref)
     : undefined;
 }

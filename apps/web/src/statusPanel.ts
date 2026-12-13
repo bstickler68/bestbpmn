@@ -29,14 +29,14 @@ function renderModel(model: StatusModel, { language, t }: PanelI18n): string {
         )
         .join('')}</ol>`
     : `<p>${escape(t('status.noStates'))}</p>`;
-  const changes = model.changes.filter((c) => c.outputs.length > 0);
-  const changeList = changes.length
-    ? `<ul>${changes
-        .map(
-          (c) =>
-            `<li>${escape(c.elementName ?? c.elementId)} → ${c.outputs.map(name).join(` ${escape(t('status.or'))} `)}</li>`,
-        )
-        .join('')}</ul>`
+  const changes = model.changes.filter((c) => c.entryStatus || c.outputs.length > 0);
+  // Eingangsstatus beim Beginn der ersten Aktivität, dann die Status beim Abschluss.
+  const changeLines = changes.flatMap((c) => [
+    ...(c.entryStatus ? [`${escape(c.elementName ?? c.elementId)} (${escape(t('status.atStart'))}) → ${name(c.entryStatus)}`] : []),
+    ...(c.outputs.length ? [`${escape(c.elementName ?? c.elementId)} → ${c.outputs.map(name).join(` ${escape(t('status.or'))} `)}`] : []),
+  ]);
+  const changeList = changeLines.length
+    ? `<ul>${changeLines.map((line) => `<li>${line}</li>`).join('')}</ul>`
     : `<p>${escape(t('status.noChanges'))}</p>`;
   const issues = model.issues.length
     ? model.issues

@@ -14,11 +14,11 @@
   <bpmn:process id="Incident" name="Incident bearbeiten" isExecutable="true">
     <bpmn:documentation textFormat="text/markdown">Ein Incident kann auf drei Wegen entstehen: aus einer E-Mail an den Service-Desk, durch die Person selbst oder telefonisch über den Service-Desk. Jeder Weg setzt den Anfangsstatus über seine erste Aktivität mit Status.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet_Incident">
-      <bpmn:lane id="Lane_Anwender" name="Anwender" raci:assignee="group(users)">
+      <bpmn:lane id="Lane_Anwender" name="Anwender" raci:assignee="unit(users)">
         <bpmn:flowNodeRef>Start_Selbst</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Selbst_erfassen</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_ServiceDesk" name="Service-Desk" raci:assignee="group(service_desk)">
+      <bpmn:lane id="Lane_ServiceDesk" name="Service-Desk" raci:assignee="unit(service_desk)">
         <bpmn:flowNodeRef>Start_Mail</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Aus_Mail_anlegen</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Start_Anruf</bpmn:flowNodeRef>
@@ -28,7 +28,7 @@
         <bpmn:flowNodeRef>Loesung_pruefen</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>Ende</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="Lane_2ndLevel" name="2nd-Level-Support" raci:assignee="group(second_level)">
+      <bpmn:lane id="Lane_2ndLevel" name="2nd-Level-Support" raci:assignee="unit(second_level)">
         <bpmn:flowNodeRef>Bearbeiten</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
@@ -51,7 +51,7 @@
       <bpmn:incoming>F1</bpmn:incoming>
       <bpmn:outgoing>F2</bpmn:outgoing>
       <bpmn:dataOutputAssociation id="Out_Selbst_erfassen"><bpmn:targetRef>Ref_Neu</bpmn:targetRef></bpmn:dataOutputAssociation>
-      <bpmn:potentialOwner id="Owner_Selbst_erfassen"><bpmn:resourceAssignmentExpression id="Expr_Selbst_erfassen"><bpmn:formalExpression id="Formal_Selbst_erfassen">group(users)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
+      <bpmn:potentialOwner id="Owner_Selbst_erfassen"><bpmn:resourceAssignmentExpression id="Expr_Selbst_erfassen"><bpmn:formalExpression id="Formal_Selbst_erfassen">unit(users)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
     </bpmn:userTask>
     <bpmn:serviceTask id="Aus_Mail_anlegen" name="Incident aus E-Mail anlegen">
       <bpmn:extensionElements>
@@ -66,19 +66,19 @@
       <bpmn:incoming>F3</bpmn:incoming>
       <bpmn:outgoing>F4</bpmn:outgoing>
       <bpmn:dataOutputAssociation id="Out_Aus_Mail_anlegen"><bpmn:targetRef>Ref_Neu</bpmn:targetRef></bpmn:dataOutputAssociation>
-      <bpmn:potentialOwner id="Owner_Aus_Mail_anlegen"><bpmn:resourceAssignmentExpression id="Expr_Aus_Mail_anlegen"><bpmn:formalExpression id="Formal_Aus_Mail_anlegen">group(service_desk)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
+      <bpmn:potentialOwner id="Owner_Aus_Mail_anlegen"><bpmn:resourceAssignmentExpression id="Expr_Aus_Mail_anlegen"><bpmn:formalExpression id="Formal_Aus_Mail_anlegen">unit(service_desk)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
     </bpmn:serviceTask>
     <bpmn:manualTask id="Anruf_annehmen" name="Anruf annehmen">
       <bpmn:incoming>F5</bpmn:incoming>
       <bpmn:outgoing>F6</bpmn:outgoing>
       <bpmn:documentation textFormat="text/markdown">Manuelle Tätigkeit ohne Status. Den Anfangsstatus setzt erst „Incident telefonisch erfassen“.</bpmn:documentation>
-      <bpmn:potentialOwner id="Owner_Anruf_annehmen"><bpmn:resourceAssignmentExpression id="Expr_Anruf_annehmen"><bpmn:formalExpression id="Formal_Anruf_annehmen">group(service_desk)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
+      <bpmn:potentialOwner id="Owner_Anruf_annehmen"><bpmn:resourceAssignmentExpression id="Expr_Anruf_annehmen"><bpmn:formalExpression id="Formal_Anruf_annehmen">unit(service_desk)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
     </bpmn:manualTask>
     <bpmn:userTask id="Telefonisch_erfassen" name="Incident telefonisch erfassen">
       <bpmn:incoming>F6</bpmn:incoming>
       <bpmn:outgoing>F7</bpmn:outgoing>
       <bpmn:dataOutputAssociation id="Out_Telefonisch_erfassen"><bpmn:targetRef>Ref_Neu</bpmn:targetRef></bpmn:dataOutputAssociation>
-      <bpmn:potentialOwner id="Owner_Telefonisch_erfassen"><bpmn:resourceAssignmentExpression id="Expr_Telefonisch_erfassen"><bpmn:formalExpression id="Formal_Telefonisch_erfassen">group(service_desk)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
+      <bpmn:potentialOwner id="Owner_Telefonisch_erfassen"><bpmn:resourceAssignmentExpression id="Expr_Telefonisch_erfassen"><bpmn:formalExpression id="Formal_Telefonisch_erfassen">unit(service_desk)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
     </bpmn:userTask>
     <bpmn:exclusiveGateway id="Zusammenfuehren">
       <bpmn:incoming>F2</bpmn:incoming>
@@ -91,17 +91,17 @@
       <bpmn:outgoing>F9</bpmn:outgoing>
       <bpmn:extensionElements>
         <raci:accountable><raci:role ref="incident_manager" /></raci:accountable>
-        <raci:informed><raci:group ref="service_desk" /></raci:informed>
+        <raci:informed><raci:dynamic expression="unit(service_desk)" /></raci:informed>
       </bpmn:extensionElements>
       <bpmn:dataOutputAssociation id="Out_Bearbeiten"><bpmn:targetRef>Ref_Geloest</bpmn:targetRef></bpmn:dataOutputAssociation>
-      <bpmn:potentialOwner id="Owner_Bearbeiten"><bpmn:resourceAssignmentExpression id="Expr_Bearbeiten"><bpmn:formalExpression id="Formal_Bearbeiten">group(second_level)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
+      <bpmn:potentialOwner id="Owner_Bearbeiten"><bpmn:resourceAssignmentExpression id="Expr_Bearbeiten"><bpmn:formalExpression id="Formal_Bearbeiten">unit(second_level)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
     </bpmn:userTask>
     <bpmn:userTask id="Loesung_pruefen" name="Lösung prüfen">
       <bpmn:incoming>F9</bpmn:incoming>
       <bpmn:outgoing>F10</bpmn:outgoing>
       <bpmn:documentation textFormat="text/markdown">Multi-Instanz-Aufgabe: Service-Desk und Incident-Manager prüfen parallel, jede Rolle prüft für sich.</bpmn:documentation>
       <bpmn:dataOutputAssociation id="Out_Loesung_pruefen"><bpmn:targetRef>Ref_Geschlossen</bpmn:targetRef></bpmn:dataOutputAssociation>
-      <bpmn:potentialOwner id="Owner_Loesung_pruefen"><bpmn:resourceAssignmentExpression id="Expr_Loesung_pruefen"><bpmn:formalExpression id="Formal_Loesung_pruefen">group(service_desk), role(incident_manager)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
+      <bpmn:potentialOwner id="Owner_Loesung_pruefen"><bpmn:resourceAssignmentExpression id="Expr_Loesung_pruefen"><bpmn:formalExpression id="Formal_Loesung_pruefen">unit(service_desk), role(incident_manager)</bpmn:formalExpression></bpmn:resourceAssignmentExpression></bpmn:potentialOwner>
       <bpmn:multiInstanceLoopCharacteristics id="MI_Loesung_pruefen" />
     </bpmn:userTask>
     <bpmn:endEvent id="Ende" name="Incident geschlossen"><bpmn:incoming>F10</bpmn:incoming></bpmn:endEvent>

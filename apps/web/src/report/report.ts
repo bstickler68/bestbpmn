@@ -166,9 +166,12 @@ function assigneeName(text: string, input: ReportInput): string {
   const assignee = parseAssignee(text);
   const role = findRole(input.roles, assignee);
   if (role) {
-    return catalogLabel(role, input.language);
+    return assignee?.kind === 'unit' && assignee.below ? `${catalogLabel(role, input.language)} (${input.t('lane.kind.unitBelow')})` : catalogLabel(role, input.language);
   }
-  if (assignee && (assignee.kind === 'group' || assignee.kind === 'role' || assignee.kind === 'user')) {
+  if (assignee?.kind === 'unit' && assignee.below) {
+    return `${assignee.ref} (${input.t('lane.kind.unitBelow')})`;
+  }
+  if (assignee && (assignee.kind === 'unit' || assignee.kind === 'role' || assignee.kind === 'partner' || assignee.kind === 'group' || assignee.kind === 'user')) {
     return assignee.ref;
   }
   return text;
@@ -227,7 +230,16 @@ function rulesText(row: ElementRow, t: TFunction): string {
   }
   const kinds = row.rules.kinds.map((k) => t(`ruleKind.${k}`)).join(', ');
   const head = kinds ? `${t('panel.rules')} (${kinds})` : t('panel.rules');
-  return `<p class="rules"><strong>${escape(head)}</strong>${row.rules.description ? `: ${escape(row.rules.description)}` : ''}</p>`;
+  const own =
+    row.rules.kinds.length || row.rules.description
+      ? `<p class="rules"><strong>${escape(head)}</strong>${row.rules.description ? `: ${escape(row.rules.description)}` : ''}</p>`
+      : '';
+  // Regeln je Ergebnis, gekennzeichnet an der Ausgabe auf „Prozess“.
+  const perResult = (row.rules.results ?? []).map((r) => {
+    const names = r.kinds.map((k) => t(`ruleKind.${k}`)).join(', ');
+    return `<p class="rules"><strong>${escape(`${t('panel.rules')} ${t('panel.rulesAtResult', { result: r.output })}`)}${names ? ` (${escape(names)})` : ''}</strong>${r.description ? `: ${escape(r.description)}` : ''}</p>`;
+  });
+  return own + perResult.join('');
 }
 
 /** Ein- oder ausgehende Daten eines Schritts, je Zeile ein Eintrag. */

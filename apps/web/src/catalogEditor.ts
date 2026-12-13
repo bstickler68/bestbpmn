@@ -28,7 +28,7 @@ const COLUMNS: Record<CatalogTable, (keyof Row)[]> = {
   services: ['id', 'name', 'kind'],
 };
 const KINDS: Partial<Record<CatalogTable, string[]>> = {
-  roles: ['group', 'role'],
+  roles: ['unit', 'role', 'partner'],
   services: ['business', 'technical'],
 };
 
