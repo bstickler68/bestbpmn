@@ -103,7 +103,7 @@ describe('deriveStatusModels – Vorlage Dokumentenfreigabe', () => {
     const pruefen = elementsById['Pruefen'] as any;
     const [accountable, consulted] = pruefen.extensionElements.values;
     expect(accountable.$type).toBe('raci:Accountable');
-    expect(accountable.assignees[0]).toMatchObject({ $type: 'raci:Group', ref: 'quality_management' });
+    expect(accountable.assignees[0]).toMatchObject({ $type: 'raci:Dynamic', expression: 'unit(quality_management)' });
     expect(consulted.assignees[0]).toMatchObject({ $type: 'raci:Dynamic', field: 'autor' });
 
     const freigeben = elementsById['Freigeben'] as any;
@@ -159,7 +159,8 @@ describe('deriveStatusModels – Modellierregeln', () => {
     );
     expect(m!.statuses).toEqual(['erledigt']);
     expect(m!.changes).toEqual([expect.objectContaining({ elementId: 'A', outputs: ['erledigt'], documentedInputs: [] })]);
-    expect(statusIssues(m!)).toEqual([]);
+    // Nur der Hinweis, dass die Unterlage keinen Verweis hat, keine Statusmeldung.
+    expect(statusIssues(m!)).toEqual([expect.objectContaining({ code: 'document-without-ref', elementId: 'D1' })]);
   });
 
   it('behandelt Input-Verknüpfungen nur als Dokumentation', async () => {
@@ -209,6 +210,51 @@ describe('deriveStatusModels – Modellierregeln', () => {
     );
     expect(m!.initialStatuses).toEqual(['neu']);
     expect(statusIssues(m!)).toEqual([]);
+  });
+
+  it('setzt den Eingangsstatus aus dem Input der ersten Aktivität, andere Inputs dokumentieren nur', async () => {
+    const [m] = await deriveStatusModels(
+      model(
+        `<bpmn:dataObject id="Vorgang" name="Prozess" />${ref('R1', 'Neu')}${ref('R2', 'In Arbeit')}${ref('R3', 'Erledigt')}
+         <bpmn:startEvent id="S" /><bpmn:exclusiveGateway id="G" />
+         ${task('Erfassen', ['R1'], ['R2'])}${task('Bearbeiten', ['R2'], ['R3'])}
+         <bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="G" />
+         <bpmn:sequenceFlow id="f2" sourceRef="G" targetRef="Erfassen" />
+         <bpmn:sequenceFlow id="f3" sourceRef="Erfassen" targetRef="Bearbeiten" />`,
+      ),
+    );
+    expect(m!.changes.find((c) => c.elementId === 'Erfassen')).toMatchObject({ entryStatus: 'neu', outputs: ['in_arbeit'], documentedInputs: [] });
+    expect(m!.changes.find((c) => c.elementId === 'Bearbeiten')).toMatchObject({ documentedInputs: ['in_arbeit'] });
+    expect(m!.changes.find((c) => c.elementId === 'Bearbeiten')!.entryStatus).toBeUndefined();
+    expect(m!.initialStatuses).toEqual(['neu']);
+    expect(m!.initialActivities).toEqual(['Erfassen']);
+    expect(statusIssues(m!)).toEqual([]);
+  });
+
+  it('nimmt nach einer Aktivität ohne Status keinen Input als Eingangsstatus', async () => {
+    const [m] = await deriveStatusModels(
+      model(
+        `<bpmn:dataObject id="Vorgang" name="Prozess" />${ref('R1', 'Neu')}${ref('R2', 'Erledigt')}
+         <bpmn:startEvent id="S" />${task('Manuell', [], [])}${task('B', ['R1'], ['R2'])}${task('A', [], ['R1'])}
+         <bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="Manuell" />
+         <bpmn:sequenceFlow id="f2" sourceRef="Manuell" targetRef="A" />
+         <bpmn:sequenceFlow id="f3" sourceRef="A" targetRef="B" />`,
+      ),
+    );
+    expect(m!.changes.every((c) => c.entryStatus === undefined)).toBe(true);
+    expect(m!.initialStatuses).toEqual(['neu']);
+  });
+
+  it('meldet mehrere Eingangsstatus an der ersten Aktivität als Fehler', async () => {
+    const [m] = await deriveStatusModels(
+      model(
+        `<bpmn:dataObject id="Vorgang" name="Prozess" />${ref('R1', 'Neu')}${ref('R2', 'In Arbeit')}${ref('R3', 'Erledigt')}
+         <bpmn:startEvent id="S" />${task('Erfassen', ['R1', 'R2'], ['R3'])}
+         <bpmn:sequenceFlow id="f1" sourceRef="S" targetRef="Erfassen" />`,
+      ),
+    );
+    expect(statusIssues(m!)).toContainEqual(expect.objectContaining({ code: 'multiple-entry-states', severity: 'error', elementId: 'Erfassen' }));
+    expect(m!.changes[0]!.entryStatus).toBeUndefined();
   });
 
   it('meldet einen Status am Startereignis als Fehler', async () => {

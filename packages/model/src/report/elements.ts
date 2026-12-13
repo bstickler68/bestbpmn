@@ -67,7 +67,7 @@ export interface ElementRow {
   /** Ausgehende Daten: Output-Verknüpfungen, auch „Prozess [Status]“, und am Endereignis die Schnittstellen danach. */
   outputs: string[];
   /** Regel-Kennzeichen und ihre Beschreibung. */
-  rules?: { kinds: RuleKind[]; description?: string };
+  rules?: { kinds: RuleKind[]; description?: string; results?: { output: string; kinds: RuleKind[]; description?: string }[] };
   /**
    * Wo es weitergeht, wenn nicht einfach mit der nächsten Nummer: alle Zweige eines Gateways oder
    * einer Verzweigung, Sprünge, Rücksprünge und angeheftete Ereignisse. Leer = nächste Nummer oder Ende.
@@ -304,6 +304,13 @@ function numberNodes(
     const attributes = readAttributes(el);
     const description = readDescription(el);
     const marks = readRuleMarks(el);
+    // Kennzeichen an den Ausgaben gelten je Ergebnis; `output` ist die Beschriftung des Ziels, z. B. „Prozess [rejected]“.
+    const results = ((el.dataOutputAssociations ?? []) as El[]).flatMap((a) => {
+      const m = readRuleMarks(a);
+      return m && (m.kinds.length || m.description)
+        ? [{ output: String((a.resultLabel as string | undefined) || (a.targetRef as El | undefined)?.name || a.id || ''), kinds: m.kinds, ...(m.description ? { description: m.description } : {}) }]
+        : [];
+    });
     rows.push({
       number: numbers.get(el)!,
       id: el.id ?? '',
@@ -317,8 +324,8 @@ function numberNodes(
       links: dedupe(attributes.flatMap((a) => a.links), (l) => l.href),
       documents: documentsOfActivity(el).filter((d) => d.documentRef || d.href),
       ...dataFlow(el),
-      ...(marks && (marks.kinds.length || marks.description)
-        ? { rules: { kinds: marks.kinds, ...(marks.description ? { description: marks.description } : {}) } }
+      ...((marks && (marks.kinds.length || marks.description)) || results.length
+        ? { rules: { kinds: marks?.kinds ?? [], ...(marks?.description ? { description: marks.description } : {}), ...(results.length ? { results } : {}) } }
         : {}),
       next: references(el, nodes, numbers, indexOf, where),
       depth,

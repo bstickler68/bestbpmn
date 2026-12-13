@@ -1,6 +1,6 @@
 # bestbpmn Modellierungsanleitung für vollständige Berichte
 
-Stand: 2026-11-26, bestbpmn 0.6.0
+Stand: 2026-12-13, bestbpmn 0.7.0
 
 Diese Datei ist die gepflegte Fassung der Anleitung. Änderungen am Modeler, die Berichte oder Pflegeorte betreffen, tragen hier mit ein.
 
@@ -27,13 +27,13 @@ Die Tabelle zeigt für jeden Berichtsabschnitt, aus welchem Modellteil er gefül
 | Steckbrief | Erste / Letzte Aktivität | die Aktivität direkt nach jedem Start bzw. vor jedem Ende, über Gateways und Zwischenereignisse hinweg | Name und Beschreibung dieser Aufgaben |
 | beide | Vorgelagerte / Nachgelagerte Prozesse | Prozessschnittstellen vor einem **Startereignis** bzw. hinter einem **Endereignis** | Kontextmenü am Start- oder Endereignis → Prozessschnittstelle (ab 0.5.0) |
 | beide | Schnittstellen (Input) / (Output) | Schnittstellen vor einem **Startereignis** bzw. hinter einem **Endereignis**, mit Typ, Partnerprozess und Ereignis | Kontextmenü am Start- oder Endereignis → Schnittstelle; Typ und Beschreibung im Eigenschaftenbereich (ab 0.5.0) |
-| Steckbrief | Personell | alle Rollen und Gruppen aus der DEMI-Matrix | Lane bzw. Pool → Rolle/Gruppe; Aufgabe → Verantwortlichkeiten (DEMI) |
+| Steckbrief | Personell | alle Rollen und Organisationseinheiten aus der DEMI-Matrix | Lane bzw. Pool → Rolle/Einheit; Aufgabe → Verantwortlichkeiten (DEMI) |
 | Steckbrief | Dokumente | Datenobjekte und Datenspeicher, die **in eine Aktivität eingehen**; Unterlagen mit Web-Adresse als Link | Datenobjekt → Pfeil zur Aufgabe; Datenobjekt → Unterlage → Web(URL) (ab 0.6.0) |
 | Steckbrief | Systeme | alle IT-Services an den Aktivitäten | Aufgabe → IT-Services |
 | Gesamtdokument | Prozessablaufdiagramm | das Diagramm selbst | Layout aufräumen |
 | Gesamtdokument | Beschreibung der Prozessschritte | jede Aufgabe, jeder Teilprozess, jedes Ereignis und Gateway: Name, Art, IT-Services, Input, Output, Beschreibung, Regeln, Verzweigungen, Unterlagen | siehe Abschnitte unten |
 | Gesamtdokument | Status | Status am Datenobjekt „Prozess“ und welche Aktivität ihn setzt | Datenobjekt „Prozess“ → Status; Pfeil von der Aufgabe zum Datenobjekt |
-| Gesamtdokument | Verantwortlichkeiten (DEMI) | D aus Lane oder Aufgabe, E, M, I an der Aufgabe | Lane → Rolle/Gruppe; Aufgabe → DEMI |
+| Gesamtdokument | Verantwortlichkeiten (DEMI) | D aus Lane oder Aufgabe, E, M, I an der Aufgabe | Lane → Rolle/Einheit; Aufgabe → DEMI |
 
 Nicht in den Berichten erscheinen: gewöhnliche Textanmerkungen (ohne Prozess- oder Schnittstellensymbol), Gruppen (Rahmen), Nachrichtenflüsse, Übersetzungen der Namen und die Datenobjekte selbst in der Elementtabelle. Was dort steht, muss also zusätzlich in eine Beschreibung.
 
@@ -56,17 +56,19 @@ Die Berichte verwenden Namen und Beschreibungen in der Hauptsprache des Modells.
 
 ## 2. Pools, Lanes und Rollen
 
-Rollen und Gruppen füllen „Personell“ im Steckbrief und die DEMI-Matrix im Gesamtdokument. Beide kennen nur, was an Lanes, Pools und Aufgaben eingetragen ist.
+Rollen und Organisationseinheiten füllen „Personell“ im Steckbrief und die DEMI-Matrix im Gesamtdokument. Beide kennen nur, was an Lanes, Pools und Aufgaben eingetragen ist.
 
-1. **Katalog anlegen** (Reiter Einstellungen → Katalog → Rollen und Gruppen): je Eintrag eine kurze ID, einen lesbaren Namen und die deutsche Bezeichnung. Ohne Katalog zeigen die Berichte die ID, z. B. `service_desk` statt „Service-Desk“. Der Katalog liegt nur im Browser; exportiere ihn und gib ihn an alle Modellierer weiter.
-2. **Jede Lane bekommt eine Rolle oder Gruppe** (Lane anklicken → Rolle/Gruppe). Sie ist D für alle Aufgaben auf dieser Lane. Hat der Pool keine Lanes, trägst du die Rolle am Pool ein. Bei verschachtelten Lanes zählt die innerste.
+1. **Katalog anlegen** (Reiter Einstellungen → Katalog → Rollen und Organisationseinheiten): je Eintrag eine kurze ID, einen lesbaren Namen, die deutsche Bezeichnung und die Art: **Rolle** (Funktion oder Planstelle, z. B. Prozessverantwortlicher), **Einheit** (Organisationseinheit, z. B. Service-Desk) oder **Partner** (externer Partner). Ein älterer Katalog mit Gruppen wird beim Laden zu Einheiten. Ohne Katalog zeigen die Berichte die ID, z. B. `service_desk` statt „Service-Desk“. Der Katalog liegt nur im Browser; exportiere ihn und gib ihn an alle Modellierer weiter.
+2. **Jede Lane bekommt eine Rolle oder Einheit** (Lane anklicken → Rolle/Einheit). Sie ist D für alle Aufgaben auf dieser Lane. Jede Einheit steht in der Auswahl zweimal: allein (nur ihre direkten Mitglieder, `unit(quality)`) und „mit Untereinheiten“ (`unit(quality, unter)`). Hat der Pool keine Lanes, trägst du die Rolle am Pool ein. Bei verschachtelten Lanes zählt die innerste.
+   **Gemischte Lanes** (ab 0.7.0): Hat der Pool eine Rolle oder Einheit, gilt sie für die Aufgaben in Lanes ohne eigene Zuordnung. Die Prüfung weist darauf nur mit `lane-uses-pool-role` hin. Hat auch der Pool keine, bleibt die leere Lane ein Fehler.
 3. **An der Aufgabe ergänzen** (Aufgabe → Verantwortlichkeiten (DEMI)):
    - **D** (durchführungsverantwortlich) nur, wenn die Aufgabe nicht auf einer Lane liegt. Genau eins je Benutzeraufgabe; Multi-Instanz-Aufgaben brauchen mindestens zwei.
    - **E** (entscheidungsverantwortlich): höchstens eins, z. B. bei Freigaben.
    - **M** (mitwirkend) und **I** (informiert): beliebig viele.
-4. Die Schreibweise ist immer `group(…)`, `role(…)` oder `user(…)`. Daneben gibt es dynamische Zuordnungen wie `initiator()`, `performerOf(Erstellen)` oder `notPerformerOf(Erstellen)` für das Vier-Augen-Prinzip. Die Berichte zeigen dynamische Zuordnungen in dieser Schreibweise, nur Rollen und Gruppen aus dem Katalog mit Namen.
+4. Die Schreibweise ist `role(…)`, `unit(…)`, `unit(…, unter)` oder `partner(…)`. Daneben gibt es dynamische Zuordnungen wie `initiator()`, `performerOf(Erstellen)` oder `notPerformerOf(Erstellen)` für das Vier-Augen-Prinzip und die Referenzrolle `ref_role(affected_service, owner)`: Das ist, wer im Feld `owner` des Records steht, der im Feld `affected_service` eingetragen ist. Die Berichte zeigen dynamische Zuordnungen in dieser Schreibweise, nur Rollen und Einheiten aus dem Katalog mit Namen.
+5. **Personen und Gruppen stehen nie im Modell** (ab 0.7.0). `user(…)`, `group(…)` und `orgRole(…)` meldet die Prüfung als Fehler `raci-forbidden-assignee`, an Aufgaben, Lanes und Pools. Stelle ältere Modelle auf `role(…)` oder `unit(…)` um; die eigene Führungskraft erreichst du über `approvalChain(…)`. Eine Lane, die nur einen Namen und keine Zuordnung hat, gilt als Rolle mit diesem Namen.
 
-**Dynamische Lanes** (ab 0.4.0): Statt einer Rolle oder Gruppe kannst du im Suchfeld der Lane auch `field(coach)`, `firstOf(field(coach), field(responsible_person))` oder `approvalChain(field(responsible_person))` tippen. Eine gültige Schreibweise erscheint oben als „… (dynamisch)“. Der Name der Lane bleibt dann frei, also gib ihr einen sprechenden Namen wie „Coach“. Die DEMI-Matrix und die Berichte zeigen die Spalte in dieser Schreibweise.
+**Dynamische Lanes** (ab 0.4.0): Statt einer Rolle oder Einheit kannst du im Suchfeld der Lane auch `field(coach)`, `ref_role(affected_service, owner)`, `partner(acme)`, `firstOf(field(coach), field(responsible_person))` oder `approvalChain(field(responsible_person))` tippen; in `firstOf(…)` sind `field`, `ref_role`, `role`, `unit`, `initiator` und `performerOf` erlaubt. Eine benannte Kette darf Punkte im Namen haben, z. B. `approvalChain(core.line, field(x))`. An der Aufgabe lassen sich `ref_role(…)`, `field(…)` und die anderen dynamischen Formen ebenso tippen. Eine gültige Schreibweise erscheint oben als „… (dynamisch)“. Der Name der Lane bleibt dann frei, also gib ihr einen sprechenden Namen wie „Coach“. Die DEMI-Matrix und die Berichte zeigen die Spalte in dieser Schreibweise.
 
 In die DEMI-Matrix kommen alle Aktivitäten außer Teilprozessen selbst. Eine Aufgabe ohne jeden Eintrag erscheint als leere Zeile. Den Reiter **DEMI** kannst du vor dem Erzeugen als Vorschau nutzen: Was dort steht, steht auch im Bericht.
 
@@ -92,6 +94,8 @@ Jede Aufgabe ist eine Zeile in „Beschreibung der Prozessschritte“. Die Spalt
 
 **Regeln**: Kennzeichen (Bedingung, Prüfung, Maske, Startaktion, Folgeaktion) und eine Beschreibung in Worten, z. B. „Vier-Augen-Prinzip: nicht die Person, die erfasst hat“. Beides erscheint in der Beschreibungsspalte. Aufgaben, die keine Person abschließt, haben nur Start- und Folgeaktionen.
 
+**Regeln je Ergebnis** (ab 0.7.0): Gilt eine Regel nur bei einem bestimmten Ergebnis, etwa „Begründung ist Pflicht“ beim Zurückweisen, klicke den Pfeil von der Aufgabe zu „Prozess [Abgelehnt]“ an und setze die Kennzeichen unter **Regeln für dieses Ergebnis**. Eine Startaktion gibt es dort nicht, weil das Ergebnis erst beim Abschluss feststeht. Das Symbol „§“ an der Aufgabe zählt diese Kennzeichen mit, der Tooltip nennt sie als „bei Prozess [Abgelehnt]: …“, und im Gesamtdokument steht unter der Aufgabe „Regeln bei Prozess [Abgelehnt] (Prüfung): Begründung ist Pflicht“.
+
 **Teilprozesse** bekommen selbst Name und Beschreibung; ihre Schritte erscheinen eingerückt darunter. Aufruf-Aktivitäten verweisen auf einen anderen Prozess; nenne ihn in der Beschreibung.
 
 ### Status
@@ -103,6 +107,7 @@ Das Kapitel „Status“ erscheint im Gesamtdokument nur, wenn mindestens ein St
 3. **Pfeil von der Aufgabe zum Datenobjekt** (Output): Die Aufgabe setzt diesen Status. Daraus entsteht die Tabelle „Statuswechsel“.
 4. Pfeil vom Datenobjekt zur Aufgabe (Input) dokumentiert nur, in welchem Status die Aufgabe beginnt.
 5. Den Anfangsstatus setzt die erste Aktivität, nie das Startereignis.
+6. **Eingangsstatus** (ab 0.7.0): An der **ersten Aktivität nach einem Startereignis** setzt ein Pfeil von „Prozess [Neu]“ zur Aktivität den Status Neu, sobald sie beginnt. Die Status-Ansicht zeigt „Erfassen (beim Beginn) → Neu“, und Neu ist der Anfangsstatus. Mehr als einen solchen Eingang darf die erste Aktivität nicht haben (`multiple-entry-states`). An allen anderen Aktivitäten bleibt der Input reine Dokumentation.
 
 Verwende lesbare Statusnamen („In Bearbeitung“ statt „`in_progress`“): Der Bericht zeigt den Namen, der Schlüssel steht daneben. Mit einer Statustabelle im Katalog bleiben Schlüssel und Schreibweise in allen Modellen gleich.
 
@@ -160,9 +165,9 @@ Unterlagen, die man für eine Aufgabe braucht, etwa eine Arbeitsanweisung, eine 
 2. Im Eigenschaftenbereich unter **Unterlage** die **Web(URL)** eintragen, z. B. die Adresse der Wiki-Seite.
 3. Einen Pfeil **vom Datenobjekt zur Aufgabe** ziehen. Braucht eine weitere Aufgabe dieselbe Unterlage, einen zweiten Pfeil vom selben Datenobjekt ziehen; die Adresse steht nur einmal am Datenobjekt.
 
-Im Steckbrief steht die Unterlage unter Dokumente als Link, im Gesamtdokument in der Spalte **Unterlagen** ihrer Aufgabe. Nur Adressen mit `https://`, `http://` oder `mailto:` sind anklickbar. Ein Datenobjekt ohne Adresse, z. B. „Angebot“, beschreibt nur und erscheint weiter unter Input.
+Im Steckbrief steht die Unterlage unter Dokumente als Link, im Gesamtdokument in der Spalte **Unterlagen** ihrer Aufgabe. Nur Adressen mit `https://`, `http://` oder `mailto:` sind anklickbar. Ein Datenobjekt ohne Adresse, z. B. „Angebot“, beschreibt nur und erscheint weiter unter Input; die Prüfung weist mit `document-without-ref` darauf hin (ab 0.7.0). Wer nur beschreiben will, lässt es so.
 
-Kommt ein Modell aus einem anderen Werkzeug mit einem **Dokument-Record** (`bestadd:documentRef`, z. B. `DOC-12`), zeigt bestbpmn den Schlüssel unter Unterlage an und behält ihn beim Speichern. Im Bericht steht dann „Name (DOC-12)“. Der Record gilt vor einer Web-Adresse; mit „Verweis auf den Record entfernen“ wird das Feld Web(URL) frei.
+Kommt ein Modell aus einem anderen Werkzeug mit einem **Dokument-Record** (`bestadd:documentRef`, z. B. `DOC-12` oder eine feste ID wie `core.document_control`), zeigt bestbpmn den Schlüssel unter Unterlage an und behält ihn beim Speichern. Im Bericht steht dann „Name (DOC-12)“. Der Record gilt vor einer Web-Adresse; mit „Verweis auf den Record entfernen“ wird das Feld Web(URL) frei.
 
 **Ältere Modelle**: Links im früheren Attribut „Weiterführende Dokumentation“ wandelt bestbpmn beim Öffnen um. Je Link entsteht ein Datenobjekt über der Aufgabe, benannt nach dem Titel des Links, mit Eingabe an der Aufgabe. Ein Hinweis in der Kopfzeile sagt, wie viele es waren; danach Lage prüfen und speichern. Rückgängig (Strg+Z) stellt den alten Stand her.
 
@@ -176,6 +181,8 @@ Ereignisse liefern Auslöser und Endzustand im Steckbrief; Gateways und Sequenzf
 
 **Startereignisse**: Name als eingetretener Zustand, z. B. „Antrag eingegangen“. Wähle die passende Ereignisart (Nachricht, Zeitgeber, Signal, Bedingung); sie steht in Klammern hinter dem Auslöser. In die Beschreibung gehört, wer oder was den Prozess auslöst und auf welchem Weg.
 
+**Startkanal** (ab 0.7.0): Unter **Startkanal** am Startereignis sagst du, wie ein Vorgang entsteht: intern (Vorgabe), Portal, Partnerschnittstelle, anonyme Meldung, Mail oder Telefon. Portal, Partnerschnittstelle und anonyme Meldung brauchen ein Nachrichtenstartereignis, und jeder Kanal außer intern kommt je Prozess nur einmal vor. bestbpmn speichert den Kanal (`bestadd:channel`) und prüft ihn; wirksam wird er erst in einem ausführenden Werkzeug.
+
 **Endereignisse**: Name als erreichtes Ergebnis, z. B. „Antrag genehmigt“ oder „Antrag abgelehnt“. Jedes Endereignis ist ein Endzustand im Steckbrief; das Ende des längsten Wegs steht zuerst. Zusammenfassende Enden wie „Ende“ sagen im Bericht nichts aus.
 
 **Gateways**: Name als Frage, z. B. „Antrag vollständig?“. Beschrifte jeden ausgehenden Sequenzfluss („Ja“, „Nein“, „über 10.000 €“). Die Elementtabelle zeigt dann „Ja: weiter bei 6“ statt nur „weiter bei 6“. Den Standardfluss zeigt sie als „sonst“.
@@ -183,6 +190,8 @@ Ereignisse liefern Auslöser und Endzustand im Steckbrief; Gateways und Sequenzf
 **Wer am Gateway entscheidet** (ab 0.4.0): Das Symbol oben rechts am Gateway zeigt es. 👤 heißt, die Person davor entscheidet über ihr Ergebnis (den Status). ☑ heißt, sie wählt einen Weg, ohne dass sich der Status ändert. ⚙ heißt, das System entscheidet nach Feldwerten. Für die Wahl muss das exklusive Gateway direkt nach einer Benutzeraufgabe ohne mehrere Ergebnisse stehen; an jedem Weg wählst du unter Bedingung **„(Wahl des Bearbeiters)“**. Der Name des Wegs ist der Text, den der Bearbeiter sieht, also braucht jeder Weg einen. Wahl, Ergebnisse und Feldbedingungen mischst du an einem Gateway nicht.
 
 **Angeheftete Ereignisse** (Frist, Fehler, Eskalation): immer benennen, z. B. „Frist 5 Tage abgelaufen“. In der Tabelle steht an der Aufgabe „bei ‚Frist 5 Tage abgelaufen‘: weiter bei 10“, und das Ereignis bekommt eine eigene Zeile mit Beschreibung.
+
+**Timer bis zur Fälligkeit** (ab 0.7.0): An einem wartenden oder angehefteten Zeitgeber wählst du unter **Fälligkeit → Warten bis** statt einer festen Zeit „zur Fälligkeit des Records“ oder, am Rand einer Benutzeraufgabe oder Aufrufaktivität, „zur Fälligkeit der Aktivität“ (`bestadd:dueDate`). Ändert jemand das Datum, verschiebt sich der Timer mit; ohne Datum läuft er gleich ab. Am Startereignis und an Multi-Instanz-Aktivitäten geht das nicht. Steht zusätzlich eine Zeit am Timer, gilt sie nicht; die Prüfung weist darauf hin.
 
 **Ablauf und Nummerierung**: Die Nummern folgen den Sequenzflüssen, beginnend beim ersten Startereignis in Modellierrichtung (links bzw. oben) bis zum Endereignis. Pools und Lanes spielen für die Reihenfolge keine Rolle: Mehrere Pools ergeben eine gemeinsame Tabelle, die über die Nachrichtenflüsse von Pool zu Pool weitergeht. Dieselbe Reihenfolge gilt für die DEMI-Matrix und die Status. Verbinde deshalb jedes Element mit Sequenzflüssen. Unverbundene Elemente landen nach ihrer Lage am Ende und zerreißen die Reihenfolge. Rücksprungschleifen erscheinen als „zurück zu …“.
 
@@ -204,8 +213,8 @@ Geh diese Punkte durch, bevor du im Menü **Bericht** Steckbrief oder Gesamtdoku
 
 - [ ] Prozess hat Name und Beschreibung (Zweck, Geltungsbereich, Verantwortliche).
 - [ ] Modell ist als Datei gespeichert.
-- [ ] Katalog mit Rollen und Gruppen, IT-Services und Status ist geladen.
-- [ ] Jede Lane, oder der Pool ohne Lanes, hat eine Rolle oder Gruppe oder eine dynamische Zuordnung wie firstOf(…).
+- [ ] Katalog mit Rollen und Organisationseinheiten, IT-Services und Status ist geladen.
+- [ ] Jede Lane, oder der Pool ohne Lanes, hat eine Rolle oder Einheit oder eine dynamische Zuordnung wie firstOf(…); keine `user(…)`, `group(…)` oder `orgRole(…)` mehr im Modell.
 - [ ] E, M und I sind an den Aufgaben eingetragen, wo es sie gibt.
 - [ ] Jedes Start- und Endereignis hat einen sprechenden Namen, eine Ereignisart und eine Beschreibung.
 - [ ] Jede Aufgabe hat Name, Aufgabenart und Beschreibung.

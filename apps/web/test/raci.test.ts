@@ -65,14 +65,14 @@ describe('RACI an Aktivitäten', () => {
     get('commandStack').execute(UPDATE_RACI, {
       element: task,
       role: 'responsible',
-      assignees: [{ kind: 'group', ref: 'reviewers' }, { kind: 'notPerformerOf', ref: 'Erstellen' }],
+      assignees: [{ kind: 'unit', ref: 'reviewers' }, { kind: 'notPerformerOf', ref: 'Erstellen' }],
     });
     expect(readRaci(task.businessObject).responsible).toHaveLength(2);
     const { xml } = await modeler.saveXML();
-    expect(xml).toMatch(/tFormalExpression" id="Formal_Pruefen">group\(reviewers\), notPerformerOf\(Erstellen\)</);
+    expect(xml).toMatch(/tFormalExpression" id="Formal_Pruefen">unit\(reviewers\), notPerformerOf\(Erstellen\)</);
 
     get('commandStack').undo();
-    expect(readRaci(task.businessObject).responsible).toEqual([{ kind: 'group', ref: 'reviewers' }]);
+    expect(readRaci(task.businessObject).responsible).toEqual([{ kind: 'unit', ref: 'reviewers' }]);
   });
 
   it('legt potentialOwner neu an und entfernt ihn wieder', async () => {
@@ -114,9 +114,9 @@ describe('RACI an Aktivitäten', () => {
     const group = container.querySelector('[data-group-id="group-bestbpmn-raci"]')!;
     expect(group.textContent).toContain('Verantwortlichkeiten (DEMI)');
     expect(group.textContent).toContain('D – Durchführungsverantwortlich');
-    expect(chips('responsible')).toEqual(['group(reviewers)']);
-    expect(entry('responsible').textContent).toContain('Prüfer (Gruppe)');
-    expect(chips('accountable')).toEqual(['group(quality_management)']);
+    expect(chips('responsible')).toEqual(['unit(reviewers)']);
+    expect(entry('responsible').textContent).toContain('Prüfer (Einheit)');
+    expect(chips('accountable')).toEqual(['unit(quality_management)']);
     expect(chips('consulted')).toEqual(['field(autor)']);
     expect(entry('consulted').textContent).toContain('field(autor)');
     expect(entry('consulted').textContent).not.toContain('nicht im Katalog');
@@ -131,7 +131,10 @@ describe('RACI an Aktivitäten', () => {
     await type(entry('responsible').querySelector('input')!, '');
     const all = [...entry('responsible').querySelectorAll('.bestbpmn-picker-results li:not([data-custom])')].map((li) => li.textContent!);
     expect(all.length).toBeGreaterThan(1);
-    expect(all).toEqual([...all].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true })));
+    // Jede Einheit gibt es direkt darunter auch mit Untereinheiten.
+    const main = all.filter((label) => !label.endsWith('(Einheit mit Untereinheiten)'));
+    expect(main).toEqual([...main].sort((a, b) => a.localeCompare(b, 'de', { sensitivity: 'base', numeric: true })));
+    expect(all[all.indexOf('Prüfer (Einheit)') + 1]).toBe('Prüfer (Einheit mit Untereinheiten)');
 
     await type(entry('responsible').querySelector('input')!, 'prozess');
     const results = [...entry('responsible').querySelectorAll('.bestbpmn-picker-results li:not([data-custom])')].map((li) => li.textContent);
@@ -144,20 +147,20 @@ describe('RACI an Aktivitäten', () => {
     await nextTick();
     await type(entry('accountable').querySelector('input')!, 'Einkauf');
     const custom = [...entry('accountable').querySelectorAll('.bestbpmn-picker-results li[data-custom]')].map((li) => li.textContent);
-    expect(custom).toEqual(['„Einkauf“ als neue Gruppe', '„Einkauf“ als neue Rolle']);
-    pick(entry('accountable'), 'group(Einkauf)');
+    expect(custom).toEqual(['„Einkauf“ als neue Einheit', '„Einkauf“ als neue Rolle']);
+    pick(entry('accountable'), 'unit(Einkauf)');
     await nextTick();
-    expect(readRaci(element('Pruefen').businessObject).accountable).toEqual([{ kind: 'group', ref: 'Einkauf' }]);
-    expect(entry('accountable').textContent).toContain('Einkauf (Gruppe) (nicht im Katalog)');
+    expect(readRaci(element('Pruefen').businessObject).accountable).toEqual([{ kind: 'unit', ref: 'Einkauf' }]);
+    expect(entry('accountable').textContent).toContain('Einkauf (Einheit) (nicht im Katalog)');
 
     // Mehrfachauswahl: nach der Auswahl weitersuchen
     await type(entry('informed').querySelector('input')!, 'desk');
-    pick(entry('informed'), 'group(service_desk)');
+    pick(entry('informed'), 'unit(service_desk)');
     await nextTick();
     await type(entry('informed').querySelector('input')!, 'manager');
     pick(entry('informed'), 'role(incident_manager)');
     expect(readRaci(element('Pruefen').businessObject).informed).toEqual([
-      { kind: 'group', ref: 'service_desk' },
+      { kind: 'unit', ref: 'service_desk' },
       { kind: 'role', ref: 'incident_manager' },
     ]);
     get('selection').select(null);
@@ -189,19 +192,19 @@ describe('RACI an Aktivitäten', () => {
     renderRaciMatrix(
       panel,
       [
-        { processId: 'A', processName: 'Autoren', columns: ['group(Autoren)'], rows: [row('Schreiben', { 'group(Autoren)': ['responsible'] })] },
+        { processId: 'A', processName: 'Autoren', columns: ['unit(Autoren)'], rows: [row('Schreiben', { 'unit(Autoren)': ['responsible'] })] },
         {
           processId: 'B',
           processName: 'Prüfteam',
-          columns: ['group(Prüfteam)', 'group(Autoren)'],
-          rows: [row('Pruefen', { 'group(Prüfteam)': ['responsible'], 'group(Autoren)': ['consulted'] })],
+          columns: ['unit(Prüfteam)', 'unit(Autoren)'],
+          rows: [row('Pruefen', { 'unit(Prüfteam)': ['responsible'], 'unit(Autoren)': ['consulted'] })],
         },
       ],
       createI18n('de').t,
     );
     expect(panel.querySelectorAll('table')).toHaveLength(1);
     expect(panel.querySelector('h2')).toBeNull();
-    expect([...panel.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Aktivität', 'group(Autoren)', 'group(Prüfteam)']);
+    expect([...panel.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Aktivität', 'unit(Autoren)', 'unit(Prüfteam)']);
     const letters = (id: string) => [...panel.querySelectorAll(`tr[data-element-id="${id}"] td`)].map((td) => td.textContent);
     expect(letters('Schreiben')).toEqual(['D', '']);
     expect(letters('Pruefen')).toEqual(['M', 'D']);
@@ -214,7 +217,7 @@ const LANE_XML = `<?xml version="1.0" encoding="UTF-8"?>
   <bpmn:process id="P">
     <bpmn:laneSet id="LS">
       <bpmn:lane id="Lane" name="Autoren"><bpmn:flowNodeRef>InLane</bpmn:flowNodeRef><bpmn:flowNodeRef>Multi</bpmn:flowNodeRef></bpmn:lane>
-      <bpmn:lane id="Lane2" name="Service desk" raci:assignee="group(service_desk)" />
+      <bpmn:lane id="Lane2" name="Service desk" raci:assignee="unit(service_desk)" />
     </bpmn:laneSet>
     <bpmn:userTask id="InLane" name="In der Lane" />
     <bpmn:userTask id="Multi" name="Mehrfach"><bpmn:multiInstanceLoopCharacteristics /></bpmn:userTask>
@@ -247,7 +250,7 @@ describe('D aus der Swimlane', () => {
     expect(d.querySelector('.bestbpmn-picker-disabled')).not.toBeNull();
     expect(d.querySelector('input')).toBeNull();
     expect(d.querySelector('.bestbpmn-chip-remove')).toBeNull();
-    expect(d.querySelector('.bestbpmn-chip')?.getAttribute('data-value')).toBe('group(Autoren)');
+    expect(d.querySelector('.bestbpmn-chip')?.getAttribute('data-value')).toBe('role(Autoren)');
     expect(container.querySelector('[data-entry-id="bestbpmn-raci-responsible"]')!.textContent).toContain('Kommt aus der Swimlane');
 
     const matrix = document.createElement('div');
@@ -261,10 +264,10 @@ describe('D aus der Swimlane', () => {
     await setup('en');
     await modeler.importXML(LANE_XML);
     const lane = element('Lane');
-    get('modeling').updateModdleProperties(lane, lane.businessObject, { assignee: 'group(authors)' });
+    get('modeling').updateModdleProperties(lane, lane.businessObject, { assignee: 'unit(authors)' });
 
     expect(lane.businessObject.name).toBe('Authors');
-    expect(readRaci(element('InLane').businessObject).responsible).toEqual([{ kind: 'group', ref: 'authors' }]);
+    expect(readRaci(element('InLane').businessObject).responsible).toEqual([{ kind: 'unit', ref: 'authors' }]);
 
     get('modeling').updateLabel(lane, 'Something else');
     expect(lane.businessObject.name).toBe('Authors');
@@ -310,7 +313,7 @@ describe('D aus der Swimlane', () => {
     await modeler.importXML(LANE_XML);
     get('modeling').moveElements([element('InLane')], { x: 0, y: 200 });
 
-    expect(readRaci(element('InLane').businessObject).responsible).toEqual([{ kind: 'group', ref: 'service_desk' }]);
+    expect(readRaci(element('InLane').businessObject).responsible).toEqual([{ kind: 'unit', ref: 'service_desk' }]);
     get('commandStack').undo();
     expect(readRaci(element('InLane').businessObject).responsible).toEqual([]);
   });
@@ -322,7 +325,7 @@ describe('D aus der Swimlane', () => {
     get('commandStack').execute(UPDATE_RACI, {
       element: multi,
       role: 'responsible',
-      assignees: [{ kind: 'group', ref: 'service_desk' }, { kind: 'role', ref: 'incident_manager' }],
+      assignees: [{ kind: 'unit', ref: 'service_desk' }, { kind: 'role', ref: 'incident_manager' }],
     });
     get('modeling').moveElements([multi], { x: 0, y: 200 });
     expect(readRaci(multi.businessObject).responsible).toHaveLength(2);
@@ -348,14 +351,14 @@ describe('D aus der Swimlane', () => {
       role: 'responsible',
       assignees: [{ kind: 'role', ref: 'incident_manager' }],
     });
-    expect(formatAssignees(readRaci(multi.businessObject).responsible)).toBe('group(Autoren), role(incident_manager)');
+    expect(formatAssignees(readRaci(multi.businessObject).responsible)).toBe('role(Autoren), role(incident_manager)');
 
     await nextTick();
     get('selection').select(multi);
     await nextTick();
     const entry = container.querySelector('[data-entry-id="bestbpmn-raci-responsible"]')!;
     const locked = entry.querySelector('.bestbpmn-chip-locked')!;
-    expect(locked.getAttribute('data-value')).toBe('group(Autoren)');
+    expect(locked.getAttribute('data-value')).toBe('role(Autoren)');
     expect(locked.querySelector('.bestbpmn-chip-remove')).toBeNull();
     expect(entry.querySelector('[data-value="role(incident_manager)"] .bestbpmn-chip-remove')).not.toBeNull();
 
@@ -367,7 +370,7 @@ describe('D aus der Swimlane', () => {
 
     // In eine andere Lane verschoben: Das alte Lane-D fällt weg, das neue steht vorn.
     get('modeling').moveElements([multi], { x: 0, y: 200 });
-    expect(formatAssignees(readRaci(multi.businessObject).responsible)).toBe('group(service_desk), role(incident_manager)');
+    expect(formatAssignees(readRaci(multi.businessObject).responsible)).toBe('unit(service_desk), role(incident_manager)');
     get('selection').select(null);
     await nextTick();
   });
@@ -379,18 +382,18 @@ describe('D aus der Swimlane', () => {
       get('commandStack').execute(UPDATE_RACI, {
         element: el,
         role: 'responsible',
-        assignees: [{ kind: 'group', ref: 'Autoren' }, { kind: 'role', ref: 'incident_manager' }],
+        assignees: [{ kind: 'role', ref: 'Autoren' }, { kind: 'role', ref: 'incident_manager' }],
       });
     addSecond(element('Multi'));
     const replaced = get('bpmnReplace').replaceElement(element('Multi'), { type: 'bpmn:ServiceTask' });
     expect(replaced.businessObject.$type).toBe('bpmn:ServiceTask');
-    expect(formatAssignees(readRaci(replaced.businessObject).responsible)).toBe('group(Autoren)');
+    expect(formatAssignees(readRaci(replaced.businessObject).responsible)).toBe('role(Autoren)');
     get('commandStack').undo();
-    expect(formatAssignees(readRaci(element('Multi').businessObject).responsible)).toBe('group(Autoren), role(incident_manager)');
+    expect(formatAssignees(readRaci(element('Multi').businessObject).responsible)).toBe('role(Autoren), role(incident_manager)');
 
     // Multi-Instanz entfernt: ebenfalls nur noch das erste D.
     get('modeling').updateProperties(element('Multi'), { loopCharacteristics: undefined });
-    expect(formatAssignees(readRaci(element('Multi').businessObject).responsible)).toBe('group(Autoren)');
+    expect(formatAssignees(readRaci(element('Multi').businessObject).responsible)).toBe('role(Autoren)');
   });
 
   it('meldet eine Aufgabe ohne D, wenn die Lane keine Zuordnung hat', async () => {

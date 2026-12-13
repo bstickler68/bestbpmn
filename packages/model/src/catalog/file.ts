@@ -8,7 +8,7 @@ import { dict } from '../util/dict.js';
  *
  * ```json
  * { "states": [{ "id": "in_review", "name": "In review", "translations": { "de": "In Prüfung" } }],
- *   "roles": [{ "id": "service_desk", "name": "Service desk", "kind": "group" }],
+ *   "roles": [{ "id": "service_desk", "name": "Service desk", "kind": "unit" }],
  *   "services": [{ "id": "svc-mail", "name": "E-Mail", "kind": "business" }] }
  * ```
  */
@@ -128,9 +128,12 @@ function cleanEntry(table: CatalogTable, entry: any): StatusDefinition | RoleDef
     return state;
   }
   if (table === 'roles') {
-    const kind = entry.kind === 'role' ? 'role' : entry.kind === 'group' ? 'group' : undefined;
+    // Ältere Kataloge kennen Gruppen; sie gelten jetzt als Organisationseinheiten.
+    const kind = entry.kind === 'role' || entry.kind === 'unit' || entry.kind === 'partner' ? entry.kind : entry.kind === 'group' ? 'unit' : undefined;
     if (!kind) return undefined;
     const role: RoleDefinition = { id, name, kind };
+    const parentId = text(entry.parentId);
+    if (parentId) role.parentId = parentId;
     if (t) role.translations = t;
     const description = text(entry.description);
     if (description) role.description = description;

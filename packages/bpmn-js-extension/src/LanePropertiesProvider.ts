@@ -1,6 +1,6 @@
 import { h } from '@bpmn-io/properties-panel/preact';
 import { useService } from 'bpmn-js-properties-panel';
-import { findRole, formatAssignee, hasLanes, LANE_KINDS, parseAssignee, type RoleDefinition } from '@bestbpmn/model';
+import { findRole, formatAssignee, LANE_KINDS, parseAssignee, type RoleDefinition } from '@bestbpmn/model';
 import type { BestbpmnConfig } from './attributes';
 import { resolveI18n, type BestbpmnI18n } from './i18n';
 import { RolePicker } from './RolePicker';
@@ -10,10 +10,10 @@ import { is, usedAssignees, type BusinessObject, type DiagramElement } from './u
 const LOW_PRIORITY = 600;
 
 /**
- * Rolle oder Gruppe einer Swimlane oder eines Pools, aus dem Katalog oder frei eingegeben.
+ * Rolle oder Organisationseinheit einer Swimlane oder eines Pools, aus dem Katalog oder frei eingegeben.
  * Bei einem Eintrag aus dem Katalog wird der Name von dort übernommen; das Namensfeld entfällt dann.
- * Außerdem nimmt eine Lane dynamische Zuordnungen an: `field(…)`, `firstOf(…)` und `approvalChain(…)`;
- * ihr Name ist dann frei.
+ * Außerdem nimmt eine Lane dynamische Zuordnungen an: `field(…)`, `ref_role(…)`, `partner(…)`, `firstOf(…)`
+ * und `approvalChain(…)`; ihr Name ist dann frei.
  */
 export default class LanePropertiesProvider {
   static $inject = ['propertiesPanel', 'config.bestbpmn'];
@@ -43,11 +43,8 @@ export default class LanePropertiesProvider {
       groups.splice(index >= 0 ? index + 1 : groups.length, 0, {
         id: 'bestbpmn-lane',
         label: this.i18n.t('lane.title'),
-        // Hat der Pool Lanes, kommt D immer aus den Lanes; der Pool braucht dann keine Zuordnung.
-        entries:
-          is(bo, 'bpmn:Participant') && bo.processRef && hasLanes(bo.processRef) && !bo.assignee
-            ? [{ id: 'bestbpmn-lane-hint', component: Hint, text: this.i18n.t('lane.poolHasLanes') }]
-            : [{ id: 'bestbpmn-lane-role', component: LaneRoleEntry, roles: this.roles, fields: this.fields, i18n: this.i18n }],
+        // Hat der Pool Lanes, gilt seine Zuordnung für die Aufgaben in Lanes ohne Zuordnung (gemischte Lanes).
+        entries: [{ id: 'bestbpmn-lane-role', component: LaneRoleEntry, roles: this.roles, fields: this.fields, i18n: this.i18n }],
       });
       return groups;
     };
@@ -75,10 +72,11 @@ function LaneRoleEntry(props: { element: DiagramElement; id: string; roles: Role
     values: current ? [formatAssignee(current)] : [],
     multiple: false,
     texts: { ...pickerTexts(i18n), placeholder: i18n.t('lane.placeholder') },
-    // Getippte Schreibweise wie `firstOf(field(coach), field(responsible_person))`.
+    // Getippte Schreibweise wie `firstOf(field(coach), field(responsible_person))`, `unit(qm, unter)` oder `partner(acme)`.
+    // Rollen und Einheiten ohne Zusatz bietet schon der Freitext an.
     parse: (query: string) => {
       const assignee = parseAssignee(query);
-      if (!assignee || !LANE_KINDS.includes(assignee.kind) || assignee.kind === 'role' || assignee.kind === 'group') {
+      if (!assignee || !LANE_KINDS.includes(assignee.kind) || assignee.kind === 'role' || (assignee.kind === 'unit' && !assignee.below)) {
         return undefined;
       }
       const expression = formatAssignee(assignee);
@@ -87,8 +85,4 @@ function LaneRoleEntry(props: { element: DiagramElement; id: string; roles: Role
     // Den Namen setzt LaneBehavior aus der Tabelle, in der Hauptsprache des Modells.
     onChange: (values: string[]) => modeling.updateModdleProperties(element, bo, { assignee: values[0] || undefined }),
   });
-}
-
-function Hint(props: { text: string }) {
-  return h('div', { class: 'bio-properties-panel-description bestbpmn-empty' }, props.text);
 }

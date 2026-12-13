@@ -128,6 +128,25 @@ describe('Gesamtdokument', () => {
     expect(rules.map((p) => p.textContent)).toEqual(['Regeln (Bedingung, Folgeaktion): Vier-Augen-Prinzip & Ablage']);
     expect(rules[0]!.closest('tr')!.getAttribute('data-element-id')).toBe('U');
   });
+
+  it('nennt Regeln je Ergebnis und Einheiten mit Untereinheiten', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bestadd="urn:bestadd:schema:1.0" xmlns:raci="urn:bestadd:raci:1.0" id="D" targetNamespace="t">
+  <bpmn:collaboration id="K"><bpmn:participant id="Pool" name="QM" processRef="P" raci:assignee="unit(quality, unter)" /></bpmn:collaboration>
+  <bpmn:process id="P" name="Mit Ergebnis">
+    <bpmn:dataObject id="Prozess" name="Prozess" />
+    <bpmn:dataObjectReference id="Abgelehnt" name="Prozess [rejected]" dataObjectRef="Prozess"><bpmn:dataState id="S1" name="rejected" /></bpmn:dataObjectReference>
+    <bpmn:userTask id="U" name="Prüfen">
+      <bpmn:dataOutputAssociation id="Out"><bpmn:extensionElements><bestadd:rules kinds="validator">Begründung ist Pflicht</bestadd:rules></bpmn:extensionElements><bpmn:targetRef>Abgelehnt</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+  </bpmn:process>
+</bpmn:definitions>`;
+    const roles = [{ id: 'quality', name: 'Quality', kind: 'unit' as const, translations: { de: 'Qualität' } }];
+    const doc = parse(fullHtml({ t, language: 'de', definitions: await definitions(xml), now, statusModels: [], roles }));
+    expect([...doc.querySelectorAll('p.rules')].map((p) => p.textContent)).toEqual(['Regeln bei Prozess [rejected] (Prüfung): Begründung ist Pflicht']);
+    const profile = parse(profileHtml({ t, language: 'de', definitions: await definitions(xml), now, statusModels: [], roles }));
+    expect(profile.body.textContent).toContain('Qualität (Einheit mit Untereinheiten)');
+  });
 });
 
 describe('Verweistexte', () => {

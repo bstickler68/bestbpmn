@@ -122,6 +122,6 @@ export function usedAssignees(definitions: BusinessObject | undefined): Assignee
         .filter((el) => is(el, 'bpmn:Activity'))
         .flatMap((el) => Object.values(readRaci(el as any)).flat()),
     ),
-  ].filter((a) => a.kind === 'group' || a.kind === 'role');
+  ].filter((a) => a.kind === 'unit' || a.kind === 'role' || a.kind === 'partner');
   return [...new Map(all.map((a) => [formatAssignee(a), a])).values()];
 }

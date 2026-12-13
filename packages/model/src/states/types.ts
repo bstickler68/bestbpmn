@@ -8,13 +8,17 @@ export type IssueCode =
   | 'label-state-mismatch'
   | 'state-only-in-label'
   | 'input-state-never-set'
+  // Eingangsstatus an der ersten Aktivität.
+  | 'multiple-entry-states'
   | 'state-key-conflict'
   | 'raci-missing-responsible'
   | 'raci-multiple-responsible'
   | 'raci-multiple-accountable'
   | 'raci-unknown-assignee'
+  | 'raci-forbidden-assignee'
   | 'raci-unknown-field'
   | 'lane-without-role'
+  | 'lane-uses-pool-role'
   | 'multi-instance-single-responsible'
   | 'task-without-service'
   | 'multiple-none-start-events'
@@ -35,6 +39,18 @@ export type IssueCode =
   | 'script-task-with-script'
   | 'script-task-without-action'
   | 'internal-action-not-on-script-task'
+  // Timer bis zur Fälligkeit.
+  | 'due-timer-unknown-source'
+  | 'due-timer-at-start'
+  | 'due-timer-activity-not-boundary'
+  | 'due-timer-multi-instance'
+  | 'due-timer-with-value'
+  | 'due-timer-without-date'
+  // Kanal des Startereignisses.
+  | 'start-channel-not-start'
+  | 'start-channel-unknown'
+  | 'start-channel-without-message'
+  | 'start-channel-duplicate'
   // Planwerte für Durchlaufzeit und Personalbedarf; nur Hinweise, nur wenn die Planwerte eingeschaltet sind.
   | 'invalid-planning-value'
   | 'gateway-without-probabilities'
@@ -49,6 +65,7 @@ export type IssueCode =
   | 'data-at-start-or-end'
   // Unterlagen an Aktivitäten; nur Hinweise.
   | 'document-not-input'
+  | 'document-without-ref'
   | 'document-ref-and-href'
   | 'legacy-links-attribute';
 
@@ -83,7 +100,17 @@ export interface StatusChange {
    * Fehlt er, zeigt die Auswahl den Namen des Status.
    */
   outputLabels?: Record<string, ResultLabel>;
-  /** Schlüssel der Status aus Input-Verknüpfungen. Nur Dokumentation, steuert nichts. */
+  /**
+   * Regel-Kennzeichen an der Ausgabe auf „Prozess“ (`bestadd:rules` an der `dataOutputAssociation`), je
+   * Statusschlüssel: Regeln, die nur für dieses Ergebnis gelten.
+   */
+  outputRules?: Record<string, { kinds: string[]; description?: string }>;
+  /**
+   * Eingangsstatus: Status aus der Input-Verknüpfung von „Prozess“, wenn der Schritt die erste Aktivität
+   * nach einem Startereignis ist. Er gilt, sobald der Schritt beginnt.
+   */
+  entryStatus?: string;
+  /** Schlüssel der Status aus Input-Verknüpfungen an allen anderen Schritten. Nur Dokumentation, steuert nichts. */
   documentedInputs: string[];
 }
 
@@ -116,11 +143,11 @@ export interface StatusModel {
   /** Übersetzte Namen je Schlüssel und Sprache, z. B. `{ in_review: { en: 'In review' } }`. */
   statusTranslations: Record<string, Record<string, string>>;
   /**
-   * Mögliche Anfangsstatus: je Startereignis die Status der ersten Aktivität mit Output auf „Prozess“.
-   * Bis sie abgeschlossen ist, hat der Vorgang keinen Status.
+   * Mögliche Anfangsstatus: je Startereignis der Eingangsstatus der ersten Aktivität, sonst die Status
+   * der ersten Aktivität mit Output auf „Prozess“. Bis dahin hat der Vorgang keinen Status.
    */
   initialStatuses: string[];
-  /** IDs der Aktivitäten, die den Anfangsstatus setzen (je Startereignis die erste mit Output auf „Prozess“). */
+  /** IDs der Aktivitäten, die den Anfangsstatus setzen (je Startereignis die erste mit Eingangsstatus oder Output auf „Prozess“). */
   initialActivities: string[];
   changes: StatusChange[];
   issues: ModelIssue[];

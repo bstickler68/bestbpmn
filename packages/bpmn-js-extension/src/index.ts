@@ -3,6 +3,7 @@ import { bestaddModdle, raciModdle } from '@bestbpmn/model';
 import { AttributeCommands } from './attributes';
 import { DocumentCommands } from './documents';
 import DocumentPropertiesProvider from './DocumentPropertiesProvider';
+import DueTimerPropertiesProvider from './DueTimerPropertiesProvider';
 import AttributesPropertiesProvider from './AttributesPropertiesProvider';
 import ConditionPropertiesProvider from './ConditionPropertiesProvider';
 import GatewayOverlays from './GatewayOverlays';
@@ -14,6 +15,7 @@ import { ProcessNameBehavior } from './processRoot';
 import ProcessRootPropertiesProvider from './ProcessRootPropertiesProvider';
 import ReadOnlyIdsProvider from './ReadOnlyIdsProvider';
 import ServiceOverlays from './ServiceOverlays';
+import StartChannelPropertiesProvider from './StartChannelPropertiesProvider';
 import StatusCheck from './StatusCheck';
 import StatusPropertiesProvider from './StatusPropertiesProvider';
 import { RaciCommands } from './raci';
@@ -91,6 +93,8 @@ export const bestbpmnPropertiesProviderModule = {
     'bestbpmnTimingProvider',
     'bestbpmnSymbolProvider',
     'bestbpmnDocumentProvider',
+    'bestbpmnDueTimerProvider',
+    'bestbpmnStartChannelProvider',
   ],
   bestbpmnStatusProvider: ['type', StatusPropertiesProvider],
   bestbpmnLaneProvider: ['type', LanePropertiesProvider],
@@ -104,6 +108,10 @@ export const bestbpmnPropertiesProviderModule = {
   bestbpmnTimingProvider: ['type', TimingPropertiesProvider],
   bestbpmnSymbolProvider: ['type', SymbolPropertiesProvider],
   bestbpmnDocumentProvider: ['type', DocumentPropertiesProvider],
+  // Timer bis zur Fälligkeit.
+  bestbpmnDueTimerProvider: ['type', DueTimerPropertiesProvider],
+  // Startkanal am Startereignis.
+  bestbpmnStartChannelProvider: ['type', StartChannelPropertiesProvider],
 };
 
 /** moddle-Erweiterungen, die der Modellierer kennen muss. */

@@ -77,6 +77,8 @@ export function legacyLinksOf(activity: ModdleElement): { href: string; title?: 
  * - `document-not-input`: Ein Datenobjekt verweist auf ein Dokument, hängt aber an keiner Aktivität als Eingabe.
  * - `document-ref-and-href`: Ein Datenobjekt verweist zugleich auf einen Record und eine Web-Adresse.
  * - `legacy-links-attribute`: Eine Aktivität hat noch Links im alten Attribut; der Modellierer wandelt sie beim Öffnen um.
+ * - `document-without-ref`: Eine Unterlage (Eingabe an einer Aktivität) verweist weder auf einen Record noch auf eine
+ *   Web-Adresse. Wer nur beschreiben will, lässt es so.
  *
  * Ob ein Dokument-Record existiert, kann bestbpmn nicht prüfen.
  */
@@ -95,6 +97,14 @@ export function checkDocuments(flowElements: ModdleElement[]): ModelIssue[] {
       const reference = elements.find((el) => el.$type === 'bpmn:DataObjectReference' && el.dataObjectRef === dataObject);
       issues.push({ code: 'document-not-input', severity: 'warning', elementId: reference?.id ?? dataObject.id, params });
     }
+  }
+  const unreferenced = new Set(
+    elements.flatMap((el) => documentsOfActivity(el).filter((d) => !d.documentRef && !d.href).map((d) => d.dataObjectId)),
+  );
+  for (const dataObject of elements.filter((el) => el.$type === 'bpmn:DataObject' && unreferenced.has(el.id as string))) {
+    const reference = elements.find((el) => el.$type === 'bpmn:DataObjectReference' && el.dataObjectRef === dataObject);
+    const element = (dataObject.name as string | undefined) || (reference?.name as string | undefined) || dataObject.id || '';
+    issues.push({ code: 'document-without-ref', severity: 'warning', elementId: reference?.id ?? dataObject.id, params: { element } });
   }
   for (const activity of elements) {
     const links = legacyLinksOf(activity);

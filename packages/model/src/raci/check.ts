@@ -1,17 +1,17 @@
 import type { ModdleElement, ModelIssue } from '../states/types.js';
 import { findRole, type RoleDefinition } from '../catalog/types.js';
-import { fieldsOf, formatAssignee, formatAssignees, parseAssignee, type Assignee } from './assignees.js';
+import { fieldsOf, FORBIDDEN_KINDS, formatAssignee, formatAssignees, nestedAssignees, parseAssignee, type Assignee } from './assignees.js';
 import { readRaci, type Raci } from './read.js';
 
 type El = ModdleElement & Record<string, any>;
 
 /**
  * D aus einer Swimlane oder einem Pool:
- * - Ist eine Rolle oder Gruppe ausgewählt, steht sie in `raci:assignee`, z. B. `group(service_desk)`.
- * - Sonst gilt der Name als Gruppe (`Autoren` → `group(Autoren)`) oder er steht selbst in der
+ * - Ist eine Rolle oder Einheit ausgewählt, steht sie in `raci:assignee`, z. B. `unit(service_desk)`.
+ * - Sonst gilt der Name als Rolle (`Autoren` → `role(Autoren)`) oder er steht selbst in der
  *   RACI-Schreibweise, z. B. `field(autor)`. Das hält Modelle aus anderen Werkzeugen lesbar.
- * - Ein Pool ohne Lanes wird wie eine Lane behandelt: Auch sein Name gilt als Rolle oder Gruppe.
- *   Hat der Pool Lanes, zählt er nicht (siehe `laneMap`).
+ * - Ein Pool ohne Lanes wird wie eine Lane behandelt: Auch sein Name gilt als Rolle.
+ *   Hat der Pool Lanes, gibt er sein D nur an innerste Lanes ohne Zuordnung weiter (siehe `laneMap`).
  */
 export function laneAssignee(lane: El): Assignee | undefined {
   const explicit = (lane.assignee as string | undefined)?.trim();
@@ -22,7 +22,7 @@ export function laneAssignee(lane: El): Assignee | undefined {
   if (!name) {
     return undefined;
   }
-  return parseAssignee(name) ?? { kind: 'group', ref: name };
+  return parseAssignee(name) ?? { kind: 'role', ref: name };
 }
 
 /** Der Pool (`bpmn:Participant`), der einen Prozess darstellt, falls es einen gibt. */
@@ -38,6 +38,11 @@ export function findParticipant(definitions: ModdleElement | undefined, process:
   return undefined;
 }
 
+/** Steht an der Lane oder am Pool eine Zuordnung in `raci:assignee`? */
+function hasExplicitAssignee(lane: El): boolean {
+  return !!(lane.assignee as string | undefined)?.trim();
+}
+
 /** Hat der Prozess Swimlanes? */
 export function hasLanes(process: El): boolean {
   return ((process.laneSets ?? []) as El[]).some((set) => ((set.lanes ?? []) as El[]).length > 0);
@@ -45,8 +50,10 @@ export function hasLanes(process: El): boolean {
 
 /**
  * Ordnet jedem Element die Swimlane zu, aus der sein D kommt:
- * - Gibt es Lanes im Pool, gilt immer die innerste Lane der Aufgabe. Der Pool zählt dann nicht.
- * - Nur ein Pool ohne Lanes (der Pool ist dann selbst die einzige Lane) gibt seine Rolle oder Gruppe weiter.
+ * - Gibt es Lanes im Pool, gilt die innerste Lane der Aufgabe.
+ * - Hat die innerste Lane keine Zuordnung in `raci:assignee` (gemischte Lanes), gibt der Pool seine
+ *   Zuordnung weiter, falls er eine hat. Sonst gilt wie bisher der Name der Lane.
+ * - Ein Pool ohne Lanes (der Pool ist dann selbst die einzige Lane) gibt seine Rolle weiter.
  */
 export function laneMap(process: El, participant?: El): Map<El, El> {
   const result = new Map<El, El>();
@@ -70,13 +77,22 @@ export function laneMap(process: El, participant?: El): Map<El, El> {
     }
   };
   visit(process.laneSets);
+  // Gemischte Lanes: Aufgaben in einer innersten Lane ohne Zuordnung bekommen das D am Pool.
+  if (participant && hasExplicitAssignee(participant)) {
+    for (const [node, lane] of result) {
+      if (!hasExplicitAssignee(lane)) {
+        result.set(node, participant);
+      }
+    }
+  }
   return result;
 }
 
 /**
- * Jede Swimlane braucht eine Rolle oder Gruppe aus der Tabelle (`raci:assignee`). Geprüft werden
+ * Jede Swimlane braucht eine Rolle oder Einheit aus der Tabelle (`raci:assignee`). Geprüft werden
  * die innersten Lanes, denn aus ihnen kommt D; eine Lane, die nur weitere Lanes enthält, braucht keine.
  * Ein Pool ohne Lanes ist selbst die Lane und wird genauso geprüft.
+ * Hat der Pool eine Zuordnung, gilt sie für leere Lanes; dann warnt die Prüfung nur.
  */
 export function checkLanes(process: El, participant?: El): ModelIssue[] {
   const issues: ModelIssue[] = [];
@@ -91,6 +107,7 @@ export function checkLanes(process: El, participant?: El): ModelIssue[] {
     }
     return issues;
   }
+  const poolAssigned = !!(participant && (participant.assignee as string | undefined)?.trim());
   const visit = (laneSets: El[] | undefined) => {
     for (const laneSet of laneSets ?? []) {
       for (const lane of (laneSet.lanes ?? []) as El[]) {
@@ -98,12 +115,22 @@ export function checkLanes(process: El, participant?: El): ModelIssue[] {
         if (children.length) {
           visit([lane.childLaneSet]);
         } else if (!(lane.assignee as string | undefined)?.trim()) {
-          issues.push({
-            code: 'lane-without-role',
-            severity: 'error',
-            elementId: lane.id,
-            params: { element: lane.name || lane.id || lane.$type },
-          });
+          // Hat der Pool eine Zuordnung, gilt sie für die leere Lane; dann nur ein Hinweis.
+          issues.push(
+            poolAssigned
+              ? {
+                  code: 'lane-uses-pool-role',
+                  severity: 'warning',
+                  elementId: lane.id,
+                  params: { element: lane.name || lane.id || lane.$type, pool: participant!.name || participant!.id || 'Pool' },
+                }
+              : {
+                  code: 'lane-without-role',
+                  severity: 'error',
+                  elementId: lane.id,
+                  params: { element: lane.name || lane.id || lane.$type },
+                },
+          );
         }
       }
     }
@@ -147,7 +174,8 @@ export function resolveRaci(
  * - Multi-Instanz-Aufgaben (nicht Teilprozesse) brauchen mindestens zwei D. Fehlt D ganz, meldet das bei
  *   Benutzeraufgaben schon `raci-missing-responsible`.
  * - Höchstens ein E je Aktivität. M und I dürfen mehrfach vorkommen.
- * - Mit Rollen- und Gruppentabelle: unbekannte `group(…)` und `role(…)` sind eine Warnung, auch in `firstOf(…)`.
+ * - `user(…)`, `group(…)` und `orgRole(…)` sind Fehler (`raci-forbidden-assignee`), auch in Lanes.
+ * - Mit der Organisation: unbekannte `role(…)` und `unit(…)` sind eine Warnung, auch in `firstOf(…)`.
  * - Mit den Feldern des Vorgangs (`fields` im Katalog): unbekannte `field(…)` sind eine Warnung (`raci-unknown-field`).
  */
 export function checkRaci(elements: El[], lanes: Map<El, El>, roles?: RoleDefinition[], fields?: string[]): ModelIssue[] {
@@ -193,9 +221,14 @@ export function checkRaci(elements: El[], lanes: Map<El, El>, roles?: RoleDefini
         params: { element, assignees: formatAssignees(raci.accountable) },
       });
     }
+    const all = [...raci.responsible, ...raci.accountable, ...raci.consulted, ...raci.informed].flatMap(nestedAssignees);
+    // Aus einer Lane kommt dasselbe D bei jeder Aufgabe; gemeldet wird es dort einmal an der Lane.
+    const own = raci.responsibleFromLane ? all.filter((a) => a !== raci.laneResponsible) : all;
+    for (const assignee of new Map(own.filter((a) => FORBIDDEN_KINDS.includes(a.kind)).map((a) => [formatAssignee(a), a])).values()) {
+      issues.push({ code: 'raci-forbidden-assignee', severity: 'error', elementId: el.id, params: { element, assignee: formatAssignee(assignee) } });
+    }
     if (roles) {
-      const all = [...raci.responsible, ...raci.accountable, ...raci.consulted, ...raci.informed].flatMap(nested);
-      const unknown = all.filter((a) => (a.kind === 'group' || a.kind === 'role') && !findRole(roles, a));
+      const unknown = all.filter((a) => (a.kind === 'unit' || a.kind === 'role' || a.kind === 'partner') && !findRole(roles, a));
       for (const assignee of new Map(unknown.map((a) => [formatAssignee(a), a])).values()) {
         issues.push({
           code: 'raci-unknown-assignee',
@@ -217,9 +250,31 @@ export function checkRaci(elements: El[], lanes: Map<El, El>, roles?: RoleDefini
   return issues;
 }
 
-/** Die Zuordnung selbst und, bei `firstOf(…)` und `approvalChain(…)`, alles darin. */
-function nested(assignee: Assignee): Assignee[] {
-  if (assignee.kind === 'firstOf') return [assignee, ...assignee.of.flatMap(nested)];
-  if (assignee.kind === 'approvalChain') return [assignee, ...nested(assignee.start)];
-  return [assignee];
+/** Lanes und Pools mit `user(…)`, `group(…)` oder `orgRole(…)` als Zuordnung. */
+export function checkForbiddenLaneAssignees(process: El, participant?: El): ModelIssue[] {
+  const issues: ModelIssue[] = [];
+  const check = (lane: El) => {
+    const assignee = laneAssignee(lane);
+    for (const a of assignee ? nestedAssignees(assignee) : []) {
+      if (FORBIDDEN_KINDS.includes(a.kind)) {
+        issues.push({
+          code: 'raci-forbidden-assignee',
+          severity: 'error',
+          elementId: lane.id,
+          params: { element: lane.name || lane.id || lane.$type, assignee: formatAssignee(a) },
+        });
+      }
+    }
+  };
+  if (participant) check(participant);
+  const visit = (laneSets: El[] | undefined) => {
+    for (const laneSet of laneSets ?? []) {
+      for (const lane of (laneSet.lanes ?? []) as El[]) {
+        check(lane);
+        visit(lane.childLaneSet ? [lane.childLaneSet] : undefined);
+      }
+    }
+  };
+  visit(process.laneSets);
+  return issues;
 }

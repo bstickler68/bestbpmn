@@ -83,6 +83,9 @@ interface RoleEntryProps {
   fromLane?: Assignee;
 }
 
+/** Was man an einer Aufgabe selbst eintippen kann; Rollen und Einheiten bietet die Auswahl oder der Freitext an. */
+const TYPED_KINDS: Assignee['kind'][] = ['field', 'ref_role', 'partner', 'firstOf', 'initiator', 'performerOf'];
+
 /** `notPerformerOf(…)` am D ist eine Einschränkung, keine Auswahl; sie bleibt bei jeder Änderung erhalten. */
 function split(role: RaciRole, assignees: Assignee[]) {
   const restrictions: Assignee[] = role === 'responsible' ? assignees.filter((a) => a.kind === 'notPerformerOf') : [];
@@ -117,6 +120,13 @@ function RoleEntry(props: RoleEntryProps) {
     disabled: !!fromLane && !multiple,
     locked: lane ? [lane] : [],
     texts: pickerTexts(i18n),
+    // Getippte dynamische Zuordnung, z. B. `ref_role(affected_service, owner)`, `field(coach)` oder `unit(qm, unter)`.
+    parse: (query: string) => {
+      const assignee = parseAssignee(query);
+      if (!assignee || !(TYPED_KINDS.includes(assignee.kind) || (assignee.kind === 'unit' && assignee.below))) return undefined;
+      const expression = formatAssignee(assignee);
+      return { value: expression, label: i18n.t('lane.dynamic', { expression }) };
+    },
     onChange: (values: string[]) => {
       const chosen = values.map((v) => parseAssignee(v)).filter((a): a is Assignee => !!a);
       const assignees = fromLane ? [fromLane, ...chosen.filter((a) => formatAssignee(a) !== lane)] : chosen;

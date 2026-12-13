@@ -99,7 +99,31 @@ export function checkRuleMarks(elements: ModdleElement[]): ModelIssue[] {
       issues.push({ code: 'rule-kind-not-allowed', severity: 'error', elementId: el.id, params: { element, kind } });
     }
   }
+  // Kennzeichen an einer Ausgabe gelten nur für dieses Ergebnis. Eine Startaktion passt dort nicht, weil
+  // das Ergebnis erst beim Abschluss feststeht.
+  for (const el of elements as El[]) {
+    const allowed: readonly RuleKind[] = allowedRuleKinds(el).filter((k) => k !== 'start_action');
+    for (const association of (el.dataOutputAssociations ?? []) as El[]) {
+      const marks = readRuleMarks(association);
+      if (!marks) {
+        continue;
+      }
+      const element = `${el.name || el.id || el.$type} → ${(association.targetRef as El | undefined)?.name ?? association.id ?? ''}`;
+      for (const kind of marks.unknownKinds) {
+        issues.push({ code: 'unknown-rule-kind', severity: 'error', elementId: el.id, params: { element, kind } });
+      }
+      for (const kind of marks.kinds.filter((k) => !allowed.includes(k))) {
+        issues.push({ code: 'rule-kind-not-allowed', severity: 'error', elementId: el.id, params: { element, kind } });
+      }
+    }
+  }
   return issues;
+}
+
+/** Kennzeichen einer Aufgabe zusammen mit denen an ihren Ausgaben: was für irgendein Ergebnis gilt. */
+export function allRuleKinds(task: RuleMarks | undefined, outputs: Record<string, { kinds: string[] }> | undefined): RuleKind[] {
+  const set = new Set<string>([...(task?.kinds ?? []), ...Object.values(outputs ?? {}).flatMap((o) => o.kinds)]);
+  return RULE_KINDS.filter((k) => set.has(k));
 }
 
 /** Eine Skriptaufgabe verweist auf eine Aktion und enthält keinen eigenen Code. */

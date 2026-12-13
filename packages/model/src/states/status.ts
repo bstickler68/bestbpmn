@@ -3,13 +3,15 @@ import raci from '../moddle/raci.json' with { type: 'json' };
 import bestadd from '../moddle/bestadd.json' with { type: 'json' };
 import { modelLanguage, readStateTranslations, readTranslations } from '../i18n/translations.js';
 import { stateKey } from './key.js';
-import { checkLanes, checkRaci, findParticipant, laneMap } from '../raci/check.js';
+import { checkForbiddenLaneAssignees, checkLanes, checkRaci, findParticipant, laneMap } from '../raci/check.js';
 import { checkTaskActions, checkTaskServices } from '../rules/services.js';
+import { checkDueTimers } from '../rules/due-timers.js';
+import { checkStartChannels } from '../rules/start-channels.js';
 import { checkStartEvents } from '../rules/starts.js';
 import { checkSymbols } from '../interfaces/symbols.js';
 import { readRaci } from '../raci/read.js';
 import { checkAnnualOccurrence, checkTiming } from '../timing/read.js';
-import { checkRuleMarks, checkScriptTasks, checkSequenceFlows } from '../rules/transitions.js';
+import { checkRuleMarks, checkScriptTasks, checkSequenceFlows, readRuleMarks } from '../rules/transitions.js';
 import { parseStateLabel } from './label.js';
 import { checkDocuments } from '../documents/read.js';
 import { isProcessObjectName } from './processObject.js';
@@ -208,12 +210,22 @@ function deriveModel(
       }
       outputLabels[key] = { label, translations };
     }
+    const outputRules: Record<string, { kinds: string[]; description?: string }> = {};
+    for (const association of (el.dataOutputAssociations ?? []) as El[]) {
+      const key = statusOf.get(association.targetRef as El);
+      const marks = key ? readRuleMarks(association) : undefined;
+      if (!key || !marks || outputRules[key] || (!marks.kinds.length && !marks.description)) {
+        continue;
+      }
+      outputRules[key] = { kinds: marks.kinds, ...(marks.description ? { description: marks.description } : {}) };
+    }
     const change: StatusChange = {
       elementId: el.id ?? '',
       ...(el.name ? { elementName: el.name } : {}),
       elementType: el.$type,
       outputs: unique(outputs.map((ref) => statusOf.get(ref))),
       ...(Object.keys(outputLabels).length ? { outputLabels } : {}),
+      ...(Object.keys(outputRules).length ? { outputRules } : {}),
       documentedInputs: unique(inputs.map((ref) => statusOf.get(ref))),
     };
     change.documentedInputs.forEach(addStatus);
@@ -225,23 +237,44 @@ function deriveModel(
     addStatus(statusOf.get(ref));
   }
 
-  // Den Anfangsstatus setzt je Startereignis die erste Aktivität mit Output auf „Prozess“. Davor darf es
-  // Aktivitäten ohne Status geben, z. B. manuelle Tätigkeiten.
-  const settingStatus = new Set(changes.filter((c) => c.outputs.length > 0).map((c) => c.elementId));
+  // Eingangsstatus: Ein Input von „Prozess“ an der ersten Aktivität je Startereignis setzt den Status,
+  // sobald sie beginnt. Inputs an allen anderen Aktivitäten dokumentieren weiterhin nur.
+  const firstActivities = new Set(firstReached(pools, root.collaboration, (el) => isActivity(el)).map((el) => el.id));
+  for (const change of changes) {
+    if (!firstActivities.has(change.elementId) || change.documentedInputs.length === 0) {
+      continue;
+    }
+    if (change.documentedInputs.length > 1) {
+      issues.push({
+        code: 'multiple-entry-states',
+        severity: 'error',
+        elementId: change.elementId,
+        params: { element: change.elementName ?? change.elementId, states: change.documentedInputs.map(nameOf).join(', ') },
+      });
+      continue;
+    }
+    change.entryStatus = change.documentedInputs[0];
+    change.documentedInputs = [];
+  }
+
+  // Den Anfangsstatus setzt je Startereignis die erste Aktivität mit Eingangsstatus oder mit Output auf „Prozess“.
+  // Davor darf es Aktivitäten ohne Status geben, z. B. manuelle Tätigkeiten.
+  const settingStatus = new Set(changes.filter((c) => c.entryStatus || c.outputs.length > 0).map((c) => c.elementId));
   const initialStatuses: string[] = [];
   const initialActivities: string[] = [];
-  for (const activity of firstStatusActivities(pools, root.collaboration, settingStatus)) {
+  for (const activity of firstReached(pools, root.collaboration, (el) => !!el.id && settingStatus.has(el.id))) {
     if (activity.id && !initialActivities.includes(activity.id)) {
       initialActivities.push(activity.id);
     }
-    for (const status of changes.find((c) => c.elementId === activity.id)?.outputs ?? []) {
+    const change = changes.find((c) => c.elementId === activity.id);
+    for (const status of change?.entryStatus ? [change.entryStatus] : (change?.outputs ?? [])) {
       if (!initialStatuses.includes(status)) {
         initialStatuses.push(status);
       }
     }
   }
 
-  const settable = new Set(changes.flatMap((c) => c.outputs));
+  const settable = new Set(changes.flatMap((c) => [...c.outputs, ...(c.entryStatus ? [c.entryStatus] : [])]));
   for (const change of changes) {
     for (const status of change.documentedInputs) {
       if (!settable.has(status)) {
@@ -258,9 +291,12 @@ function deriveModel(
   for (const { process, participant } of pools) {
     issues.push(
       ...checkLanes(process, participant),
+      ...checkForbiddenLaneAssignees(process, participant),
       ...checkRaci(collectFlowElements(process), laneMap(process, participant), catalog.roles, catalog.fields),
       ...checkTaskServices(collectFlowElements(process)),
       ...checkTaskActions(collectFlowElements(process)),
+      ...checkDueTimers(collectFlowElements(process)),
+      ...checkStartChannels(collectFlowElements(process)),
       ...checkStartEvents(process),
       ...checkRuleMarks(collectFlowElements(process)),
       ...checkScriptTasks(collectFlowElements(process)),
@@ -361,13 +397,18 @@ function isStatusReference(ref: El): boolean {
   return dataObject ? isProcessObjectName(dataObject.name) : isProcessObjectName(parseStateLabel(ref.name)?.object);
 }
 
+/** Aktivitäten im Sinne von BPMN: Aufgaben, Teilprozesse und Aufrufaktivitäten. */
+function isActivity(el: El): boolean {
+  return /Task$/.test(el.$type) || ['bpmn:SubProcess', 'bpmn:AdHocSubProcess', 'bpmn:Transaction', 'bpmn:CallActivity'].includes(el.$type);
+}
+
 /**
- * Je Startereignis der obersten Prozessebene die ersten Aktivitäten, die einen Status setzen.
- * Der Weg folgt dem Sequenzfluss und geht über Gateways, Ereignisse und Aktivitäten ohne Status hinweg.
+ * Je Startereignis der obersten Prozessebene die ersten Elemente, auf die `stop` zutrifft, z. B. die ersten
+ * Aktivitäten, die einen Status setzen. Der Weg folgt dem Sequenzfluss und geht über alle anderen Elemente hinweg.
  * In einer Kollaboration folgt er auch den Nachrichtenflüssen in andere Pools. Ein Startereignis,
  * das eine Nachricht aus einem anderen Pool auslöst, ist kein eigener Anfang, sondern Fortsetzung.
  */
-function firstStatusActivities(pools: PoolProcess[], collaboration: El | undefined, settingStatus: Set<string>): El[] {
+function firstReached(pools: PoolProcess[], collaboration: El | undefined, stop: (el: El) => boolean): El[] {
   const result: El[] = [];
   const nodes = pools.flatMap(({ process }) => (process.flowElements ?? []) as El[]);
   const startsOf = (process: El) => ((process.flowElements ?? []) as El[]).filter((el) => el.$type === START_EVENT);
@@ -397,7 +438,7 @@ function firstStatusActivities(pools: PoolProcess[], collaboration: El | undefin
           continue;
         }
         seen.add(target);
-        if (target.id && settingStatus.has(target.id)) {
+        if (stop(target)) {
           if (!result.includes(target)) {
             result.push(target);
           }

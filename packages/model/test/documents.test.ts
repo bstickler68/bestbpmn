@@ -54,6 +54,13 @@ describe('Unterlagen an Aktivitäten', () => {
     expect(issues.find((i) => i.code === 'legacy-links-attribute')).toMatchObject({ elementId: 'Erstellen', params: { count: '1' } });
   });
 
+  it('weist auf Unterlagen ohne Record und ohne Web-Adresse hin', async () => {
+    const xml = template.replace(' bestadd:href="https://example.org/wiki/dokumentvorlagen"', '');
+    const { definitions } = await load(xml);
+    const issues = deriveFromDefinitions(definitions).flatMap((m) => m.issues).filter((i) => i.code === 'document-without-ref');
+    expect(issues).toEqual([{ code: 'document-without-ref', severity: 'warning', elementId: 'Ref_Dokumentvorlagen', params: { element: 'Dokumentvorlagen' } }]);
+  });
+
   it('zeigt Unterlagen in Steckbrief und Prozessschritten', async () => {
     const { definitions } = await load(template);
     expect(deriveProfile(definitions).resources.documents).toContainEqual({

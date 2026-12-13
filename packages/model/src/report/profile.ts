@@ -53,7 +53,7 @@ export interface ProcessProfile {
   /** Schnittstellen hinter Endereignissen. */
   outputs: InterfaceEntry[];
   resources: {
-    /** Rollen und Gruppen aus der DEMI-Matrix in der Schreibweise des Modells, z. B. `group(Einkauf)`. */
+    /** Rollen und Einheiten aus der DEMI-Matrix in der Schreibweise des Modells, z. B. `unit(einkauf)`. */
     people: string[];
     /** Datenobjekte, die in Aktivitäten eingehen. */
     documents: ProfileData[];

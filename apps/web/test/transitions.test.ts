@@ -162,6 +162,48 @@ describe('Regel-Kennzeichen an Aktivitäten', () => {
   });
 });
 
+describe('Regel-Kennzeichen an der Ausgabe auf „Prozess“', () => {
+  const ruleIssues = () =>
+    get<StatusCheck>('bestbpmnStatusCheck')
+      .check()
+      .flatMap((m) => m.issues.filter((i) => i.code.includes('rule-kind')).map((i) => [i.code, i.elementId, i.params.element]));
+
+  it('bietet an der Ausgabe Regeln für dieses Ergebnis ohne Startaktion an', async () => {
+    await setup();
+    get('selection').select(element('Out_Pruefen'));
+    await nextTick();
+    await open('bestbpmn-rules');
+    const group = container.querySelector('[data-group-id="group-bestbpmn-rules"]')!;
+    expect(group.querySelector('.bio-properties-panel-group-header-title')?.textContent).toBe('Regeln für dieses Ergebnis');
+    expect([...group.querySelectorAll('[data-entry-id]')].map((e) => e.getAttribute('data-entry-id'))).toEqual([
+      'bestbpmn-rules-hint',
+      'bestbpmn-rules-condition',
+      'bestbpmn-rules-validator',
+      'bestbpmn-rules-screen',
+      'bestbpmn-rules-follow_action',
+      'bestbpmn-rules-description',
+    ]);
+  });
+
+  it('schreibt die Kennzeichen an die Ausgabe und zählt sie am Symbol der Aufgabe mit', async () => {
+    await setup();
+    const output = element('Out_Pruefen');
+    get('commandStack').execute(UPDATE_RULES, { element: output, kinds: ['validator'], description: 'Kommentar Pflicht' });
+    expect(readRuleMarks(output.businessObject)).toEqual({ kinds: ['validator'], unknownKinds: [], description: 'Kommentar Pflicht' });
+    const { xml } = await modeler.saveXML();
+    expect(xml).toMatch(/<bpmn:dataOutputAssociation id="Out_Pruefen">\s*<bpmn:extensionElements>\s*<bestadd:rules kinds="validator">Kommentar Pflicht<\/bestadd:rules>/);
+    await nextTick();
+    const symbol = container.querySelector<HTMLElement>('[data-container-id="Pruefen"] .bestbpmn-rules')!;
+    expect(symbol.textContent).toBe('§ 1');
+    expect(symbol.title).toBe('bei Prozess [reviewed]: Prüfung – Kommentar Pflicht');
+    expect(ruleIssues()).toEqual([]);
+
+    // Eine Startaktion passt nicht an ein Ergebnis.
+    get('commandStack').execute(UPDATE_RULES, { element: output, kinds: ['start_action'] });
+    expect(ruleIssues()).toEqual([['rule-kind-not-allowed', 'Pruefen', 'Dokument prüfen → Prozess [reviewed]']]);
+  });
+});
+
 const CHOICE_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="D" targetNamespace="urn:bestadd:test">
   <bpmn:process id="P" name="Wahl" isExecutable="true">
