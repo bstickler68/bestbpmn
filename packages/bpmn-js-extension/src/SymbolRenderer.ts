@@ -8,8 +8,46 @@ const HIGH_PRIORITY = 1500;
 const STROKE = '#22242a';
 const PROCESS_FILL = '#e6f1f3';
 const INTERFACE_FILL = '#fdf6e3';
+const CUSTOMER_FILL = '#e8f3e4';
 /** Größe neuer Symbole. */
 export const SYMBOL_SIZE = { width: 120, height: 60 } as const;
+/** Größe eines neuen Kunden: Figur oben, Name darunter. */
+export const CUSTOMER_SIZE = { width: 100, height: 90 } as const;
+/** Höhe der Figur im Kundensymbol; darunter steht der Name. */
+const FIGURE_HEIGHT = 52;
+
+/** Größe eines neuen Symbols der Art `kind`. */
+export function symbolSize(kind: string | undefined) {
+  return kind === 'customer' ? CUSTOMER_SIZE : SYMBOL_SIZE;
+}
+
+/**
+ * Figur des Kunden: Kopf und Oberkörper ohne Merkmale eines Geschlechts,
+ * mittig über der Breite `width`, Höhe `FIGURE_HEIGHT`.
+ */
+export function customerFigurePath(width: number, x = 0, y = 0): string {
+  const cx = x + width / 2;
+  const head = 11;
+  const headY = y + 4 + head;
+  const shoulders = 22;
+  const top = y + 33;
+  const bottom = y + FIGURE_HEIGHT - 2;
+  return [
+    `M${cx - head},${headY}`,
+    `A${head},${head} 0 1 1 ${cx + head},${headY}`,
+    `A${head},${head} 0 1 1 ${cx - head},${headY}`,
+    'Z',
+    `M${cx - shoulders},${bottom}`,
+    `V${top + 10}`,
+    `A${shoulders},${shoulders * 0.6} 0 0 1 ${cx + shoulders},${top + 10}`,
+    `V${bottom}`,
+    'Z',
+  ].join(' ');
+}
+
+function rectPath(width: number, height: number, x = 0, y = 0): string {
+  return `M${x},${y} H${x + width} V${y + height} H${x} Z`;
+}
 
 type Shape = DiagramElement & { x: number; y: number; width: number; height: number };
 
@@ -64,7 +102,7 @@ export function typeIconPath(type: string | undefined): string | undefined {
 }
 
 /**
- * Zeichnet Prozess- und Schnittstellensymbole. Beide sind Textanmerkungen mit `bestadd:symbol`;
+ * Zeichnet Prozess- und Schnittstellensymbole und Kunden. Alle sind Textanmerkungen mit `bestadd:symbol`;
  * gewöhnliche Textanmerkungen zeichnet weiter bpmn-js.
  */
 export default class SymbolRenderer extends BaseRenderer {
@@ -85,6 +123,9 @@ export default class SymbolRenderer extends BaseRenderer {
     const bo = element.businessObject;
     const kind = symbolKind(bo as any);
     const stroke = getStrokeColor(element, STROKE);
+    if (kind === 'customer') {
+      return this.drawCustomer(parentGfx, element, stroke);
+    }
     const isProcess = kind === 'process';
     const outline = svgCreate('path');
     svgAttr(outline, {
@@ -124,8 +165,40 @@ export default class SymbolRenderer extends BaseRenderer {
     return outline;
   }
 
+  /** Kunde: Figur oben, Name darunter; die Fläche um die Figur bleibt durchsichtig. */
+  private drawCustomer(parentGfx: SVGElement, element: Shape, stroke: string) {
+    // Unsichtbare Fläche, damit das ganze Symbol anklickbar bleibt.
+    const area = svgCreate('rect');
+    svgAttr(area, { x: 0, y: 0, width: element.width, height: element.height, fill: 'transparent', stroke: 'none' });
+    svgAppend(parentGfx, area);
+    const figure = svgCreate('path');
+    svgAttr(figure, {
+      d: customerFigurePath(element.width),
+      fill: getFillColor(element, CUSTOMER_FILL),
+      stroke,
+      strokeWidth: 1.5,
+    });
+    svgClasses(figure).add('bestbpmn-customer-figure');
+    svgAppend(parentGfx, figure);
+    const text = this.textRenderer.createText(element.businessObject.text ?? '', {
+      align: 'center-top',
+      box: { width: element.width, height: Math.max(element.height - FIGURE_HEIGHT, 20) },
+      padding: 2,
+      style: { fill: getLabelColor(element, STROKE, stroke) },
+    });
+    svgAttr(text, { transform: `translate(0 ${FIGURE_HEIGHT})` });
+    svgClasses(text).add('djs-label');
+    svgAppend(parentGfx, text);
+    return area;
+  }
+
   getShapePath(element: Shape): string {
-    return symbolKind(element.businessObject as any) === 'process'
+    const kind = symbolKind(element.businessObject as any);
+    if (kind === 'customer') {
+      // Verbindungen enden an der Figur, nicht am Rand der ganzen Fläche.
+      return rectPath(48, FIGURE_HEIGHT - 2, element.x + element.width / 2 - 24, element.y + 2);
+    }
+    return kind === 'process'
       ? chevronPath(element.width, element.height, element.x, element.y)
       : roundRectPath(element.width, element.height, 8, element.x, element.y);
   }

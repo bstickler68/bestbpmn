@@ -148,8 +148,10 @@ anderer Werkzeuge (z. B. `camunda:`, `zeebe:`) behalten diese beim Speichern.
   Prozess, mit freier Kennung) und die „Schnittstelle“ (Rechteck mit Typzeichen: Dokument,
   Datensatz, Ereignis/Nachricht, Daten aus IT-System, Material, Sonstiges). Verbunden wird nur
   in Flussrichtung: Prozess → Schnittstelle → Startereignis, Endereignis → Schnittstelle →
-  Prozess. Gespeichert werden sie als Textanmerkung mit `bestadd:symbol` und gerichteter
-  Assoziation; andere BPMN-Werkzeuge zeigen eine gewöhnliche Textanmerkung.
+  Prozess oder Kunde. Am Endereignis gibt es zusätzlich den „Kunden des Prozesses“ (Figur, mit
+  seiner Erwartung an den Prozess), direkt am Ende oder hinter einem Output. Gespeichert werden
+  sie als Textanmerkung mit `bestadd:symbol` und gerichteter Assoziation; andere BPMN-Werkzeuge
+  zeigen eine gewöhnliche Textanmerkung.
 - **Regeln an Aktivitäten.** Die Gruppe „Regeln“ kennzeichnet, ob es beim Übergang eine
   Bedingung, Prüfung, Maske, Start- oder Folgeaktion gibt, und beschreibt sie in Worten.
   Aufgaben, die niemand abschließt (z. B. Service- oder Skriptaufgaben), haben nur Start- und
@@ -172,11 +174,11 @@ Browsers, dort auch „Als PDF speichern“:
 - **Steckbrief** (ohne Grafik): Name, Zweck und Beschreibung, Auslöser (Startereignisse),
   Endzustand (Endereignisse), erste und letzte Aktivität, vor- und nachgelagerte Prozesse,
   Schnittstellen (Input vor Startereignissen, Output hinter Endereignissen, jeweils mit Typ,
-  Partnerprozess und Ereignis) und Ressourcen: Personell (Rollen und Einheiten
+  Partnerprozess und Ereignis), Kunden mit ihrer Erwartung und Ressourcen: Personell (Rollen und Einheiten
   aus der DEMI-Matrix), Dokumente (Datenobjekte, die in Aktivitäten eingehen; Unterlagen als Link),
   Systeme (IT-Services).
-- **Gesamtdokument**: Prozessinformationen (mit vor- und nachgelagerten Prozessen, Inputs und
-  Outputs), Prozessablaufdiagramm, Beschreibung der
+- **Gesamtdokument**: Prozessinformationen (mit vor- und nachgelagerten Prozessen, Inputs,
+  Outputs und Kunden), Prozessablaufdiagramm, Beschreibung der
   Prozessschritte als Tabelle, Status und Statuswechsel (nur, wenn ein Status modelliert ist)
   und DEMI-Matrix. Die Elementtabelle hat die Spalten
   Nr, Objekt, Typ, Name, System, Input, Output, Beschreibung und Unterlagen. Input und Output sind die Datenobjekte an den Verknüpfungen, beim Start- und

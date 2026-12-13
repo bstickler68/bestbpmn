@@ -3,7 +3,7 @@ import CommandInterceptor from 'diagram-js/lib/command/CommandInterceptor';
 import { canConnectSymbols, symbolEnd, symbolKind, type SymbolKind } from '@bestbpmn/model';
 import type { BestbpmnConfig } from './attributes';
 import { resolveI18n, type BestbpmnI18n } from './i18n';
-import { chevronPath, SYMBOL_SIZE } from './SymbolRenderer';
+import { chevronPath, customerFigurePath, symbolSize } from './SymbolRenderer';
 import type { DiagramElement } from './util';
 
 const HIGH_PRIORITY = 1500;
@@ -64,8 +64,19 @@ const PROCESS_ICON = svgIcon(`<path d="${chevronPath(26, 16, 2, 7)}" fill="none"
 const INTERFACE_ICON = svgIcon(
   '<rect x="3" y="7" width="24" height="16" rx="4" fill="none" stroke="#22242a" stroke-width="1.6"/><path d="M7,11 h6 v5 h-6 z" fill="none" stroke="#22242a" stroke-width="1.2"/>',
 );
+const CUSTOMER_ICON = svgIcon(
+  `<g transform="translate(4 1) scale(0.42)"><path d="${customerFigurePath(52)}" fill="none" stroke="#22242a" stroke-width="3.6"/></g>`,
+);
+const ICONS: Record<SymbolKind, string> = { process: PROCESS_ICON, interface: INTERFACE_ICON, customer: CUSTOMER_ICON };
+const CREATE_TITLES: Record<SymbolKind, string> = {
+  process: 'symbol.createProcess',
+  interface: 'symbol.createInterface',
+  customer: 'symbol.createCustomer',
+};
+/** Was das Kontextpad anbietet: am Start nur Prozess und Schnittstelle, am Ende dazu den Kunden. */
+const AT_EVENT: Record<'start' | 'end', SymbolKind[]> = { start: ['process', 'interface'], end: ['process', 'interface', 'customer'] };
 
-/** Palette und Kontextpad: Prozessschnittstelle und Schnittstelle anlegen bzw. an Start- und Endereignisse hängen. */
+/** Palette und Kontextpad: Prozessschnittstelle, Schnittstelle und Kunde anlegen bzw. an Start- und Endereignisse hängen. */
 export class SymbolTools {
   static $inject = ['palette', 'contextPad', 'create', 'elementFactory', 'bpmnFactory', 'modeling', 'rules', 'config.bestbpmn'];
 
@@ -89,27 +100,22 @@ export class SymbolTools {
   /** Ein neues Symbol, noch nicht im Diagramm. */
   createSymbol(kind: SymbolKind): Shape {
     const businessObject = this.bpmnFactory.create('bpmn:TextAnnotation', { symbol: kind, text: this.i18n.t(`symbol.${kind}`) });
-    return this.elementFactory.createShape({ type: 'bpmn:TextAnnotation', businessObject, ...SYMBOL_SIZE });
+    return this.elementFactory.createShape({ type: 'bpmn:TextAnnotation', businessObject, ...symbolSize(kind) });
   }
 
   getPaletteEntries() {
     return (entries: Record<string, unknown>) => {
       const action = (kind: SymbolKind) => (event: Event) => this.create.start(event, this.createSymbol(kind));
-      return {
-        ...entries,
-        'bestbpmn-create.symbol-process': {
+      const own = (['process', 'interface', 'customer'] as const).map((kind) => [
+        `bestbpmn-create.symbol-${kind}`,
+        {
           group: 'artifact',
-          imageUrl: PROCESS_ICON,
-          title: this.i18n.t('symbol.createProcess'),
-          action: { dragstart: action('process'), click: action('process') },
+          imageUrl: ICONS[kind],
+          title: this.i18n.t(CREATE_TITLES[kind]),
+          action: { dragstart: action(kind), click: action(kind) },
         },
-        'bestbpmn-create.symbol-interface': {
-          group: 'artifact',
-          imageUrl: INTERFACE_ICON,
-          title: this.i18n.t('symbol.createInterface'),
-          action: { dragstart: action('interface'), click: action('interface') },
-        },
-      };
+      ]);
+      return { ...entries, ...Object.fromEntries(own) };
     };
   }
 
@@ -120,30 +126,21 @@ export class SymbolTools {
         return entries;
       }
       const attach = (kind: SymbolKind) => () => this.attach(element, kind, end);
-      return {
-        ...entries,
-        'bestbpmn-append.symbol-process': {
-          group: 'connect',
-          imageUrl: PROCESS_ICON,
-          title: this.i18n.t('symbol.createProcess'),
-          action: { click: attach('process') },
-        },
-        'bestbpmn-append.symbol-interface': {
-          group: 'connect',
-          imageUrl: INTERFACE_ICON,
-          title: this.i18n.t('symbol.createInterface'),
-          action: { click: attach('interface') },
-        },
-      };
+      const own = AT_EVENT[end].map((kind) => [
+        `bestbpmn-append.symbol-${kind}`,
+        { group: 'connect', imageUrl: ICONS[kind], title: this.i18n.t(CREATE_TITLES[kind]), action: { click: attach(kind) } },
+      ]);
+      return { ...entries, ...Object.fromEntries(own) };
     };
   }
 
   /** Legt ein Symbol links vor dem Startereignis bzw. rechts hinter dem Endereignis an und verbindet es. */
   attach(event: Shape, kind: SymbolKind, end: 'start' | 'end') {
     const shape = this.createSymbol(kind);
+    const size = symbolSize(kind);
     const gap = 60;
     const centerY = event.y + event.height / 2;
-    const centerX = end === 'start' ? event.x - gap - SYMBOL_SIZE.width / 2 : event.x + event.width + gap + SYMBOL_SIZE.width / 2;
+    const centerX = end === 'start' ? event.x - gap - size.width / 2 : event.x + event.width + gap + size.width / 2;
     // Symbole liegen außerhalb des Pools; bpmn-js hängt sie dann an die Kollaboration.
     const root = (event as any).parent?.type === 'bpmn:Participant' || (event as any).parent?.type === 'bpmn:Lane' ? rootOf(event) : (event as any).parent;
     const created = this.modeling.createShape(shape, { x: centerX, y: centerY }, root);

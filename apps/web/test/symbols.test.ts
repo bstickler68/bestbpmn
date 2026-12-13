@@ -132,6 +132,37 @@ describe('Prozess- und Schnittstellensymbole', () => {
     expect(profile.outputs).toEqual([{ id: iface.id, name: 'Bestellung', type: 'event', processes: [], events: ['Bestellt'] }]);
   });
 
+  it('hängt einen Kunden mit Figur an das Endereignis, nicht an den Start', async () => {
+    await setup();
+    const pad = (element: any) => Object.keys(get<any>('contextPad').getEntries(element));
+    expect(get<any>('palette').getEntries()['bestbpmn-create.symbol-customer']).toBeDefined();
+    expect(pad(el('Ende'))).toContain('bestbpmn-append.symbol-customer');
+    expect(pad(el('Start'))).not.toContain('bestbpmn-append.symbol-customer');
+
+    const kunde = tools().attach(el('Ende'), 'customer', 'end');
+    expect(kunde.businessObject.symbol).toBe('customer');
+    expect(kunde.businessObject.text).toBe('Kunde');
+    expect(kunde.x).toBeGreaterThan(el('Ende').x + el('Ende').width);
+    expect(kunde.incoming[0].source).toBe(el('Ende'));
+    expect(kunde.incoming[0].businessObject.associationDirection).toBe('One');
+    const gfx = get('elementRegistry').getGraphics(kunde) as SVGGElement;
+    expect(gfx.querySelector('.bestbpmn-customer-figure')).not.toBeNull();
+
+    expect(allowed(kunde, el('Start'))).toBe(false);
+    expect(allowed(el('Start'), kunde)).toBe(false);
+    expect(allowed(el('Pruefen'), kunde)).toBe(false);
+    const output = tools().attach(el('Ende'), 'interface', 'end');
+    expect(allowed(output, kunde)).toEqual({ type: 'bpmn:Association' });
+
+    const documentation = [get('bpmnFactory').create('bpmn:Documentation', { text: 'Schnelle Lieferung' })];
+    get('modeling').updateProperties(kunde, { text: 'Fachbereich', documentation });
+    const { xml } = await modeler.saveXML({ format: true });
+    expect(xml).toMatch(/<bpmn:textAnnotation id="[^"]+" bestadd:symbol="customer">/);
+    expect(deriveProfile(modeler.getDefinitions()).customers).toEqual([
+      { id: kunde.id, name: 'Fachbereich', expectation: 'Schnelle Lieferung', outputs: [], events: ['Bestellt'] },
+    ]);
+  });
+
   it('legt Symbole in einer Kollaboration außerhalb des Pools an', async () => {
     await setup();
     get('modeling').makeCollaboration();

@@ -62,8 +62,8 @@ describe('Regelprofile', () => {
     expect(matchRuleProfile(['unknown-state'])).toBeUndefined();
   });
 
-  it('kennt alle 60 Regeln', () => {
-    expect(new Set(ISSUE_CODES).size).toBe(60);
+  it('kennt alle 61 Regeln', () => {
+    expect(new Set(ISSUE_CODES).size).toBe(61);
   });
 });
 

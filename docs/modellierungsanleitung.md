@@ -6,10 +6,10 @@ Diese Datei ist die gepflegte Fassung der Anleitung. Änderungen am Modeler, die
 
 ## Zweck
 
-Beide Berichte entstehen vollständig aus dem BPMN-Modell: Was im Modell fehlt, steht im Bericht als „–“ oder gar nicht da. Diese Anleitung sagt, welche Elemente und Felder du pflegen musst, damit jeder Abschnitt gefüllt ist. Sie beruht auf dem Code von bestbpmn 0.6.0 (Bericht-Menü, Steckbrief und Gesamtdokument).
+Beide Berichte entstehen vollständig aus dem BPMN-Modell: Was im Modell fehlt, steht im Bericht als „–“ oder gar nicht da. Diese Anleitung sagt, welche Elemente und Felder du pflegen musst, damit jeder Abschnitt gefüllt ist. Sie beruht auf dem Code von bestbpmn 0.8.0 (Bericht-Menü, Steckbrief und Gesamtdokument).
 
-- **Steckbrief**: eine Seite ohne Grafik. Zweck, Auslöser, Endzustand, erste und letzte Aktivität, vor- und nachgelagerte Prozesse, Schnittstellen (Input/Output) und Ressourcen (Personell, Dokumente, Systeme).
-- **Gesamtdokument**: Prozessinformationen (auch mit vor- und nachgelagerten Prozessen und Schnittstellen), Prozessablaufdiagramm, Beschreibung der Prozessschritte (Elementtabelle), Status (nur wenn modelliert) und Verantwortlichkeiten (DEMI).
+- **Steckbrief**: eine Seite ohne Grafik. Zweck, Auslöser, Endzustand, erste und letzte Aktivität, vor- und nachgelagerte Prozesse, Schnittstellen (Input/Output), Kunden mit ihren Erwartungen und Ressourcen (Personell, Dokumente, Systeme).
+- **Gesamtdokument**: Prozessinformationen (auch mit vor- und nachgelagerten Prozessen, Schnittstellen und Kunden), Prozessablaufdiagramm, Beschreibung der Prozessschritte (Elementtabelle), Status (nur wenn modelliert) und Verantwortlichkeiten (DEMI).
 
 Im Beispiel „Incident bearbeiten“ bleiben Input, Output, Dokumente und Systeme leer, die Spalten „System“ und „Unterlagen“ sind leer, und unter Personell stehen technische Kürzel wie `service_desk`. Genau diese Lücken schließt die Anleitung.
 
@@ -27,6 +27,7 @@ Die Tabelle zeigt für jeden Berichtsabschnitt, aus welchem Modellteil er gefül
 | Steckbrief | Erste / Letzte Aktivität | die Aktivität direkt nach jedem Start bzw. vor jedem Ende, über Gateways und Zwischenereignisse hinweg | Name und Beschreibung dieser Aufgaben |
 | beide | Vorgelagerte / Nachgelagerte Prozesse | Prozessschnittstellen vor einem **Startereignis** bzw. hinter einem **Endereignis** | Kontextmenü am Start- oder Endereignis → Prozessschnittstelle (ab 0.5.0) |
 | beide | Schnittstellen (Input) / (Output) | Schnittstellen vor einem **Startereignis** bzw. hinter einem **Endereignis**, mit Typ, Partnerprozess und Ereignis | Kontextmenü am Start- oder Endereignis → Schnittstelle; Typ und Beschreibung im Eigenschaftenbereich (ab 0.5.0) |
+| beide | Kunden und ihre Erwartungen | Kunden hinter einem **Endereignis**, direkt oder hinter einem Output, mit Erwartung, Output und Ereignis | Kontextmenü am Endereignis → Kunde des Prozesses; Erwartung im Eigenschaftenbereich (ab 0.8.0) |
 | Steckbrief | Personell | alle Rollen und Organisationseinheiten aus der DEMI-Matrix | Lane bzw. Pool → Rolle/Einheit; Aufgabe → Verantwortlichkeiten (DEMI) |
 | Steckbrief | Dokumente | Datenobjekte und Datenspeicher, die **in eine Aktivität eingehen**; Unterlagen mit Web-Adresse als Link | Datenobjekt → Pfeil zur Aufgabe; Datenobjekt → Unterlage → Web(URL) (ab 0.6.0) |
 | Steckbrief | Systeme | alle IT-Services an den Aktivitäten | Aufgabe → IT-Services |
@@ -35,7 +36,7 @@ Die Tabelle zeigt für jeden Berichtsabschnitt, aus welchem Modellteil er gefül
 | Gesamtdokument | Status | Status am Datenobjekt „Prozess“ und welche Aktivität ihn setzt | Datenobjekt „Prozess“ → Status; Pfeil von der Aufgabe zum Datenobjekt |
 | Gesamtdokument | Verantwortlichkeiten (DEMI) | D aus Lane oder Aufgabe, E, M, I an der Aufgabe | Lane → Rolle/Einheit; Aufgabe → DEMI |
 
-Nicht in den Berichten erscheinen: gewöhnliche Textanmerkungen (ohne Prozess- oder Schnittstellensymbol), Gruppen (Rahmen), Nachrichtenflüsse, Übersetzungen der Namen und die Datenobjekte selbst in der Elementtabelle. Was dort steht, muss also zusätzlich in eine Beschreibung.
+Nicht in den Berichten erscheinen: gewöhnliche Textanmerkungen (ohne Prozess-, Schnittstellen- oder Kundensymbol), Gruppen (Rahmen), Nachrichtenflüsse, Übersetzungen der Namen und die Datenobjekte selbst in der Elementtabelle. Was dort steht, muss also zusätzlich in eine Beschreibung.
 
 ## 1. Prozess und Kopfdaten
 
@@ -137,8 +138,28 @@ Die Schnittstelle oder das Prozesssymbol darf fehlen, z. B. „E-Mail des Kunden
 | Prozessschnittstelle hinter einem Ende | Nachgelagerte Prozesse |
 | Schnittstelle vor einem Start | Schnittstellen (Input), mit „von … · bei …“; in der Elementtabelle in der Spalte Input des Startereignisses |
 | Schnittstelle hinter einem Ende | Schnittstellen (Output), mit „an … · bei …“; in der Elementtabelle in der Spalte Output des Endereignisses |
+| Kunde hinter einem Ende (direkt oder über einen Output) | Kunden und ihre Erwartungen, mit „erhält … · bei …“; beim Output steht der Kunde unter „an …“ |
 
-Die Prüfung warnt bei einer Schnittstelle ohne Typ, bei einem Symbol ohne Verbindung zu einem Start- oder Endereignis und bei einer Verbindung gegen die Flussrichtung. Zur Laufzeit bewirken die Symbole nichts; andere BPMN-Werkzeuge zeigen sie als Textanmerkung.
+### Kunden des Prozesses (ab 0.8.0)
+
+Für wen der Prozess arbeitet, zeigt ein drittes Symbol, eine **Figur**. Es steht in der Palette und im Kontextmenü von Endereignissen (nicht an Startereignissen). Der Name steht unter der Figur; im Eigenschaftenbereich beschreibt man die **Erwartung an den Prozess**, z. B. „Entscheidung binnen 5 Arbeitstagen, nachvollziehbar begründet“. Die Erwartung wird als Dokumentation der Textanmerkung gespeichert, deshalb fehlt beim Kunden die allgemeine Gruppe „Dokumentation“. Der Kunde hängt direkt am Endereignis oder hinter einem Output:
+
+```
+(Endereignis) ··> [Kunde]
+(Endereignis) ··> [Schnittstelle] ··> [Kunde]
+```
+
+Ein Endereignis darf mehrere Kunden haben und ein Kunde mehrere Endereignisse. Ohne Erwartung weist die Prüfung darauf hin (`customer-without-expectation`).
+
+```xml
+<bpmn:textAnnotation id="Kunde" bestadd:symbol="customer">
+  <bpmn:documentation>Entscheidung binnen 5 Arbeitstagen, nachvollziehbar begründet.</bpmn:documentation>
+  <bpmn:text>Antragsteller</bpmn:text>
+</bpmn:textAnnotation>
+<bpmn:association id="A3" sourceRef="Ende" targetRef="Kunde" associationDirection="One" />
+```
+
+Die Prüfung warnt bei einer Schnittstelle ohne Typ, bei einem Kunden ohne Erwartung, bei einem Symbol ohne Verbindung zu einem Start- oder Endereignis und bei einer Verbindung gegen die Flussrichtung. Zur Laufzeit bewirken die Symbole nichts; andere BPMN-Werkzeuge zeigen sie als Textanmerkung.
 
 ### Dokumente und Datenobjekte
 
@@ -221,7 +242,7 @@ Geh diese Punkte durch, bevor du im Menü **Bericht** Steckbrief oder Gesamtdoku
 - [ ] Jede Benutzer- und Serviceaufgabe hat mindestens einen IT-Service.
 - [ ] Arbeitsanweisungen und Richtlinien hängen als Datenobjekt mit Web(URL) per Eingabe an ihren Aufgaben.
 - [ ] Regeln (Vier-Augen-Prinzip, Prüfungen, Folgeaktionen) sind gekennzeichnet und beschrieben.
-- [ ] Vor- und nachgelagerte Prozesse sowie Inputs und Outputs sind als Symbole am Start- bzw. Endereignis angehängt, jede Schnittstelle hat einen Typ; Arbeitsdokumente gehen in ihre Aufgaben.
+- [ ] Vor- und nachgelagerte Prozesse sowie Inputs und Outputs sind als Symbole am Start- bzw. Endereignis angehängt, jede Schnittstelle hat einen Typ; Kunden hängen mit ihrer Erwartung am Endereignis; Arbeitsdokumente gehen in ihre Aufgaben.
 - [ ] Datenobjekt „Prozess“ mit lesbaren Status ist angelegt; jede Aufgabe, die einen Status setzt, zeigt mit einem Pfeil darauf.
 - [ ] Gateways haben eine Frage als Namen, alle ausgehenden Wege eine Beschriftung; Wege mit Wahl des Bearbeiters tragen den Text der Auswahl.
 - [ ] Angeheftete Ereignisse sind benannt.

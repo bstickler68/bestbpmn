@@ -1,6 +1,6 @@
 import { readAttributes, readDescription } from '../attributes/read.js';
 import type { LinkValue, ServiceRefValue } from '../attributes/types.js';
-import { deriveProcessChain, type InterfaceEntry, type ProcessSymbolEntry } from '../interfaces/symbols.js';
+import { deriveProcessChain, type CustomerEntry, type InterfaceEntry, type ProcessSymbolEntry } from '../interfaces/symbols.js';
 import { deriveRaciMatrices } from '../raci/matrix.js';
 import { isProcessObjectName } from '../states/processObject.js';
 import { readDocumentRef } from '../documents/read.js';
@@ -52,6 +52,8 @@ export interface ProcessProfile {
   inputs: InterfaceEntry[];
   /** Schnittstellen hinter Endereignissen. */
   outputs: InterfaceEntry[];
+  /** Kunden des Prozesses mit ihrer Erwartung, hinter Endereignissen oder Outputs. */
+  customers: CustomerEntry[];
   resources: {
     /** Rollen und Einheiten aus der DEMI-Matrix in der Schreibweise des Modells, z. B. `unit(einkauf)`. */
     people: string[];
@@ -177,6 +179,7 @@ export function deriveProfile(definitions: ModdleElement): ProcessProfile {
     downstream: chain.downstream,
     inputs: chain.inputs,
     outputs: chain.outputs,
+    customers: chain.customers,
     resources: {
       people: dedupe(
         deriveRaciMatrices(definitions).flatMap((m) => m.columns),
